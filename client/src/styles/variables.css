@@ -1,0 +1,94 @@
+/* PM SHRI GGHS Dabra - School-Matched Institutional Design System */
+/* Inspired by the school's Maroon Uniforms (#7B1E2B), Warm Sandstone Walls (#FAF6F0), and Marigold Accents */
+
+:root {
+  --font-scale: 1;
+
+  /* Core Institutional Palette (Matched to School Photos) */
+  --primary: #7b1e2b;
+  --primary-mid: #942636;
+  --primary-hover: #5c141e;
+  --primary-light: #f9ebed;
+  --accent: #b45309;
+  --accent-soft: #fef3c7;
+  --gold: #d97706;
+  --gold-soft: #fef3c7;
+
+  /* Warm Sandstone Ivory & Elevated Surfaces */
+  --bg-page: #faf6f0;
+  --surface: #ffffff;
+  --surface-muted: #f3ece2;
+  --surface-elevated: #ffffff;
+  --glass-bg: rgba(255, 255, 255, 0.86);
+
+  /* Text */
+  --text: #241619;
+  --text-muted: #5c494d;
+  --text-inverse: #ffffff;
+
+  /* Whisper-thin Borders & Multi-layered Shadows */
+  --border: rgba(123, 30, 43, 0.13);
+  --border-strong: rgba(123, 30, 43, 0.24);
+  --shadow-sm: 0 1px 2px rgba(92, 20, 30, 0.05), 0 2px 6px rgba(92, 20, 30, 0.04);
+  --shadow-md: 0 4px 12px rgba(92, 20, 30, 0.07), 0 12px 28px rgba(92, 20, 30, 0.06);
+  --shadow-lg: 0 12px 32px rgba(92, 20, 30, 0.12), 0 2px 8px rgba(92, 20, 30, 0.06);
+
+  /* Semantic Status Colors */
+  --success: #15803d;
+  --success-bg: #dcfce7;
+  --danger: #b91c1c;
+  --danger-bg: #fee2e2;
+  --warning: #b45309;
+  --warning-bg: #fef3c7;
+  --info: #1e6091;
+  --info-bg: #e0f2fe;
+
+  /* Radii & Spacing */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --container-max: 1200px;
+
+  /* Motion */
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Typography */
+  --font-display: 'Plus Jakarta Sans', 'Noto Sans Devanagari', 'Inter', system-ui, sans-serif;
+  --font-sans: 'Inter', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+}
+
+[data-theme='dark'] {
+  --primary: #fda4af;
+  --primary-mid: #fb7185;
+  --primary-hover: #fecdd3;
+  --primary-light: rgba(253, 164, 175, 0.14);
+  --accent: #fbbf24;
+  --accent-soft: rgba(251, 191, 36, 0.14);
+  --gold: #fbbf24;
+  --gold-soft: rgba(251, 191, 36, 0.14);
+
+  --bg-page: #180c10;
+  --surface: #251318;
+  --surface-muted: #311a21;
+  --surface-elevated: #361d25;
+  --glass-bg: rgba(37, 19, 24, 0.85);
+
+  --text: #faf2f3;
+  --text-muted: #d6bec2;
+  --text-inverse: #180c10;
+
+  --border: rgba(253, 164, 175, 0.16);
+  --border-strong: rgba(253, 164, 175, 0.28);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.5);
+
+  --success: #4ade80;
+  --success-bg: rgba(74, 222, 128, 0.16);
+  --danger: #f87171;
+  --danger-bg: rgba(248, 113, 113, 0.16);
+  --warning: #fbbf24;
+  --warning-bg: rgba(251, 191, 36, 0.16);
+  --info: #38bdf8;
+  --info-bg: rgba(56, 189, 248, 0.16);
+}
