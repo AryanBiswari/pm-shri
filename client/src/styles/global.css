@@ -194,6 +194,7 @@ textarea {
 
 .grid-2 {
   grid-template-columns: 1fr;
+  align-items: start;
 }
 
 .grid-4 {

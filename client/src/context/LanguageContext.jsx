@@ -29,9 +29,9 @@ const STATIC_LABELS = {
     principalName: 'Dr. Dayanand Bhargava',
     principalRole: 'Principal, PM SHRI GGHS Dabra',
     principalMsgShort:
-      'Dear Students and Parents, our mission is to nurture confident, self-reliant young women equipped with scientific temper, digital skills, and strong values.',
+      'Dear Students, Parents, and Well-Wishers, since 1962 our institution has stood as a beacon of girls’ education in Dabra. Our mission is to nurture confident, self-reliant, and compassionate young women equipped with scientific temper, digital fluency, and strong cultural values.',
     principalMsgFull:
-      'Under the PM SHRI initiative, our campus has upgraded Smart Classrooms, ICT Computer Labs, Science Laboratories, Self-Defense training, and transparent digital governance. I encourage every student to actively use the Scholarship Finder, Board Study Corner, and E-Patrika.',
+      'Under the Government of India’s flagship PM SHRI initiative and NEP 2020, we have transformed our campus with Smart Interactive Classrooms, a 24-unit ICT Computer Lab, well-equipped Physics, Chemistry & Biology Laboratories, Vocational Education in IT/ITES and Beauty & Wellness, and an active Eco Club (Ek Ped Maa Ke Naam). Alongside our 96.4% MP Board academic results, we remain deeply committed to girls’ safety through Surakshit Bachpan awareness, self-defense training, and transparent digital governance. I encourage every student and parent to actively use our Scholarship Finder, Board Study Corner, and Student E-Patrika.',
     readMore: 'Read Full Message',
     readLess: 'Show Less',
 
@@ -88,9 +88,9 @@ const STATIC_LABELS = {
     principalName: 'डॉ. दयानंद भार्गव',
     principalRole: 'प्राचार्य, पीएम श्री कन्या उ.मा.वि. डबरा',
     principalMsgShort:
-      'प्रिय छात्राओं एवं अभिभावकों, हमारा संकल्प है कि प्रत्येक बालिका आत्मविश्वासी, आत्मनिर्भर, वैज्ञानिक दृष्टिकोण एवं उच्च नैतिक मूल्यों से युक्त बने।',
+      'प्रिय छात्राओं, अभिभावकों एवं शुभचिंतकों, वर्ष 1962 से हमारा विद्यालय डबरा अंचल में बालिका शिक्षा का प्रमुख केंद्र रहा है। हमारा संकल्प है कि प्रत्येक बालिका आत्मविश्वासी, आत्मनिर्भर, संवेदनशील, वैज्ञानिक दृष्टिकोण एवं उच्च नैतिक मूल्यों से युक्त होकर समाज का नेतृत्व करे।',
     principalMsgFull:
-      'पीएम श्री योजना के अंतर्गत विद्यालय में स्मार्ट क्लासरूम, आईसीटी कंप्यूटर लैब, विज्ञान प्रयोगशालाएं, आत्मरक्षा प्रशिक्षण तथा पारदर्शी डिजिटल व्यवस्था विकसित की गई है। सभी छात्राएं छात्रवृत्ति खोजक, बोर्ड अध्ययन सामग्री एवं ई-पत्रिका का पूरा लाभ उठाएं।',
+      'भारत सरकार की पीएम श्री योजना एवं एनईपी 2020 के अंतर्गत हमने विद्यालय परिसर को स्मार्ट इंटरैक्टिव क्लासरूम, 24 कंप्यूटर युक्त आईसीटी लैब, सुसज्जित भौतिकी-रसायन-जीवविज्ञान प्रयोगशालाओं, व्यावसायिक शिक्षा (आईटी/आईटीईएस एवं ब्यूटी एंड वेलनेस) तथा हरित इको क्लब (एक पेड़ माँ के नाम) से समृद्ध किया है। 96.4% एमपी बोर्ड परीक्षा परिणामों के साथ हम सुरक्षित बचपन अभियान, आत्मरक्षा प्रशिक्षण एवं पारदर्शी डिजिटल प्रशासन के लिए प्रतिबद्ध हैं। सभी छात्राएं छात्रवृत्ति खोजक, बोर्ड अध्ययन सामग्री एवं छात्रा ई-पत्रिका का भरपूर लाभ उठाएं।',
     readMore: 'पूरा संदेश पढ़ें',
     readLess: 'कम दिखाएं',
 

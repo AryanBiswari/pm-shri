@@ -86,10 +86,15 @@ export default function GalleryAndFooter({ gallery = [], showAlbum = true, showF
               <h2 className="section-title" style={{ marginTop: 0 }}>
                 {lang === 'hi' ? 'हमारा समर्पित शिक्षक परिवार एवं परिसर' : 'Our Dedicated Faculty & Heritage Campus'}
               </h2>
+              <p className="section-subtitle" style={{ marginBottom: '0.65rem' }}>
+                {lang === 'hi'
+                  ? 'वर्ष 1962 में स्थापित पीएम श्री शासकीय कन्या उच्चतर माध्यमिक विद्यालय, डबरा (यूडाइस+ कोड: 23040120104) विगत छह दशकों से डबरा एवं आसपास के ग्रामीण अंचलों की बालिकाओं को गरिमामय व गुणवत्तापूर्ण शिक्षा प्रदान कर रहा है।'
+                  : 'Established in 1962, PM SHRI Government Girls Higher Secondary School, Dabra (UDISE+ Code: 23040120104) has been a pillar of girls’ education for over six decades, nurturing confident and self-reliant young women across Dabra and nearby rural blocks.'}
+              </p>
               <p className="section-subtitle" style={{ marginBottom: 0 }}>
                 {lang === 'hi'
-                  ? 'पीएम श्री शासकीय कन्या उच्चतर माध्यमिक विद्यालय, डबरा (यूडाइस+ 23040120104) का अनुभवी शिक्षक एवं प्रशासनिक दल।'
-                  : 'The experienced teaching faculty and leadership team of PM SHRI Government Girls Higher Secondary School, Dabra (UDISE+ 23040120104).'}
+                  ? 'प्राचार्य डॉ. दयानंद भार्गव के नेतृत्व में हमारा अनुभवी एवं विषय-विशेषज्ञ शिक्षक दल एनईपी 2020 के अंतर्गत स्मार्ट क्लासरूम, विज्ञान प्रयोगशालाओं, व्यावसायिक शिक्षा (आईटी/आईटीईएस व ब्यूटी एंड वेलनेस) तथा सुरक्षित, हरित परिसर के निर्माण हेतु निरंतर समर्पित है।'
+                  : 'Under the leadership of Principal Dr. Dayanand Bhargava, our experienced faculty of subject-specialist lecturers is dedicated to academic excellence (96.4% Board pass rate), NEP 2020 smart classrooms, STEM labs, vocational skill training, and a safe, green, values-driven campus.'}
               </p>
             </div>
             <img

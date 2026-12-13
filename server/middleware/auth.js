@@ -30,43 +30,70 @@ async function verifyToken(req, res, next) {
 }
 
 /**
- * Allows Principal or Vice Principal only.
+ * Allows System Admin only (full control over users and system).
  */
-function requirePrincipalOrVP(req, res, next) {
-  if (!req.user || !['PRINCIPAL', 'VICE_PRINCIPAL'].includes(req.user.role)) {
-    return res.status(403).json({ error: 'Access restricted to Principal or Vice Principal.' });
+function requireAdmin(req, res, next) {
+  if (!req.user || req.user.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Access restricted to System Admin.' });
   }
   return next();
 }
 
 /**
- * Allows any authenticated school staff (Principal, Vice Principal, Teacher).
+ * Allows Admin, Principal, or Vice Principal.
+ */
+function requirePrincipalOrVP(req, res, next) {
+  if (!req.user || !['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL'].includes(req.user.role)) {
+    return res.status(403).json({ error: 'Access restricted to Admin, Principal, or Vice Principal.' });
+  }
+  return next();
+}
+
+/**
+ * Allows any authenticated school staff (Admin, Principal, Vice Principal, Teacher).
  */
 function requireStaff(req, res, next) {
-  if (!req.user || !['PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER'].includes(req.user.role)) {
+  if (!req.user || !['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Staff access required.' });
   }
   return next();
 }
 
 /**
- * Allows Principal, Vice Principal, or Teachers designated as E-Patrika editors.
+ * Allows Admin, Principal, Vice Principal, or Teachers designated as E-Patrika editors.
  */
 function requireEpatrikaEditor(req, res, next) {
   if (!req.user) {
     return res.status(401).json({ error: 'Authentication required.' });
   }
   const isAllowed =
-    ['PRINCIPAL', 'VICE_PRINCIPAL'].includes(req.user.role) || req.user.is_epatrika_editor;
+    ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL'].includes(req.user.role) || req.user.is_epatrika_editor;
   if (!isAllowed) {
     return res.status(403).json({ error: 'E-Patrika editor permission required.' });
   }
   return next();
 }
 
+/**
+ * Allows Admin, Principal, Vice Principal, or ICT/Computer Science Teachers.
+ */
+function requireIctAccess(req, res, next) {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Authentication required.' });
+  }
+  const isIctTeacher = /ict|computer/i.test(req.user.subject || '');
+  const isAllowed = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL'].includes(req.user.role) || isIctTeacher;
+  if (!isAllowed) {
+    return res.status(403).json({ error: 'Access restricted to Admin, Principal, Vice Principal, or ICT Teacher.' });
+  }
+  return next();
+}
+
 module.exports = {
   verifyToken,
+  requireAdmin,
   requirePrincipalOrVP,
   requireStaff,
   requireEpatrikaEditor,
+  requireIctAccess,
 };

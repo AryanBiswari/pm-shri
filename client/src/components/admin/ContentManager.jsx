@@ -6,7 +6,7 @@ import { downloadNoticeWhatsAppCard } from '../../utils/whatsappCard';
 export default function ContentManager({ user }) {
   const { lang, pick } = useLanguage();
   const [subTab, setSubTab] = useState('notices');
-  const isPrincipalOrVP = ['PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role);
+  const isPrincipalOrVP = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role);
 
   // Notices
   const [notices, setNotices] = useState([]);
@@ -162,9 +162,11 @@ export default function ContentManager({ user }) {
 
       <div className="tab-bar">
         <button type="button" className={`tab-btn ${subTab === 'notices' ? 'active' : ''}`} onClick={() => setSubTab('notices')}>Notices</button>
-        <button type="button" className={`tab-btn ${subTab === 'toppers' ? 'active' : ''}`} onClick={() => setSubTab('toppers')}>Toppers</button>
         {isPrincipalOrVP && (
-          <button type="button" className={`tab-btn ${subTab === 'stats' ? 'active' : ''}`} onClick={() => setSubTab('stats')}>School Stats</button>
+          <>
+            <button type="button" className={`tab-btn ${subTab === 'toppers' ? 'active' : ''}`} onClick={() => setSubTab('toppers')}>Toppers</button>
+            <button type="button" className={`tab-btn ${subTab === 'stats' ? 'active' : ''}`} onClick={() => setSubTab('stats')}>School Stats</button>
+          </>
         )}
         <button type="button" className={`tab-btn ${subTab === 'materials' ? 'active' : ''}`} onClick={() => setSubTab('materials')}>Study Materials</button>
         <button type="button" className={`tab-btn ${subTab === 'gallery' ? 'active' : ''}`} onClick={() => setSubTab('gallery')}>Gallery</button>
@@ -188,13 +190,15 @@ export default function ContentManager({ user }) {
                     <option value="HOLIDAY">HOLIDAY</option>
                   </select>
                 </div>
-                <div className="form-group">
-                  <label className="form-label">Urgent Ticker?</label>
-                  <select className="form-control" value={String(noticeForm.is_urgent)} onChange={(e) => setNoticeForm({ ...noticeForm, is_urgent: e.target.value === 'true' })}>
-                    <option value="false">Normal Notice</option>
-                    <option value="true">Urgent (Show in Top Ticker)</option>
-                  </select>
-                </div>
+                {isPrincipalOrVP && (
+                  <div className="form-group">
+                    <label className="form-label">Urgent Ticker?</label>
+                    <select className="form-control" value={String(noticeForm.is_urgent)} onChange={(e) => setNoticeForm({ ...noticeForm, is_urgent: e.target.value === 'true' })}>
+                      <option value="false">Normal Notice</option>
+                      <option value="true">Urgent (Show in Top Ticker)</option>
+                    </select>
+                  </div>
+                )}
               </div>
               <div className="grid grid-2">
                 <div className="form-group">
@@ -244,16 +248,18 @@ export default function ContentManager({ user }) {
                   <button type="button" className="btn btn-outline btn-sm" onClick={() => downloadNoticeWhatsAppCard(n, lang)}>
                     WhatsApp Card
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    onClick={async () => {
-                      await apiRequest(`/api/admin/notices/${n.id}`, { method: 'DELETE' });
-                      refreshAll();
-                    }}
-                  >
-                    Delete
-                  </button>
+                  {(isPrincipalOrVP || Number(n.created_by) === Number(user.id)) && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={async () => {
+                        await apiRequest(`/api/admin/notices/${n.id}`, { method: 'DELETE' });
+                        refreshAll();
+                      }}
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

@@ -313,7 +313,7 @@ router.get('/staff-academics', async (_req, res) => {
     const { rows: staff } = await pool.query(
       `SELECT id, name, role, subject
        FROM users
-       WHERE active = true
+       WHERE active = true AND role <> 'ADMIN'
        ORDER BY
          CASE role
            WHEN 'PRINCIPAL' THEN 1

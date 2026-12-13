@@ -42,6 +42,7 @@ async function seedData() {
 
   console.log('Seeding bilingual data for PM SHRI GGHS Dabra (UDISE+ 23040120104)...');
 
+  const adminHash = await bcrypt.hash('Admin@123', 10);
   const principalHash = await bcrypt.hash('Principal@123', 10);
   const staffHash = await bcrypt.hash('Staff@123', 10);
 
@@ -49,15 +50,17 @@ async function seedData() {
   const userRows = await pool.query(
     `INSERT INTO users (name, email, password_hash, role, subject, is_epatrika_editor, active)
      VALUES
-      ($1, $2, $3, 'PRINCIPAL', 'Administration', true, true),
-      ($4, $5, $6, 'VICE_PRINCIPAL', 'Mathematics', true, true),
-      ($7, $8, $9, 'TEACHER', 'Physics', true, true),
-      ($10, $11, $12, 'TEACHER', 'Hindi Literature', true, true),
-      ($13, $14, $15, 'TEACHER', 'Computer Science / ICT', false, true),
-      ($16, $17, $18, 'TEACHER', 'Biology', false, true),
-      ($19, $20, $21, 'TEACHER', 'English', false, true)
+      ($1, $2, $3, 'ADMIN', 'System & Content Administration', true, true),
+      ($4, $5, $6, 'PRINCIPAL', 'Administration', true, true),
+      ($7, $8, $9, 'VICE_PRINCIPAL', 'Mathematics', true, true),
+      ($10, $11, $12, 'TEACHER', 'Physics', true, true),
+      ($13, $14, $15, 'TEACHER', 'Hindi Literature', true, true),
+      ($16, $17, $18, 'TEACHER', 'Computer Science / ICT', false, true),
+      ($19, $20, $21, 'TEACHER', 'Biology', false, true),
+      ($22, $23, $24, 'TEACHER', 'English', false, true)
      RETURNING id, name, role`,
     [
+      'System Administrator', 'admin@pmshridabra.edu.in', adminHash,
       'Dr. Dayanand Bhargava', 'principal@pmshridabra.edu.in', principalHash,
       'Shri Rajesh Tiwari', 'vp@pmshridabra.edu.in', staffHash,
       'Smt. Kavita Verma', 'kavita.verma@pmshridabra.edu.in', staffHash,
@@ -68,13 +71,13 @@ async function seedData() {
     ]
   );
 
-  const principalId = userRows.rows[0].id;
-  const vpId = userRows.rows[1].id;
-  const physicsId = userRows.rows[2].id;
-  const hindiId = userRows.rows[3].id;
-  const ictId = userRows.rows[4].id;
-  const bioId = userRows.rows[5].id;
-  const engId = userRows.rows[6].id;
+  const principalId = userRows.rows[1].id;
+  const vpId = userRows.rows[2].id;
+  const physicsId = userRows.rows[3].id;
+  const hindiId = userRows.rows[4].id;
+  const ictId = userRows.rows[5].id;
+  const bioId = userRows.rows[6].id;
+  const engId = userRows.rows[7].id;
 
   // 2. School Stats
   await pool.query(
@@ -272,6 +275,19 @@ async function init() {
     const schemaPath = path.join(__dirname, 'schema.sql');
     const schemaSql = fs.readFileSync(schemaPath, 'utf8');
     await pool.query(schemaSql);
+    // Ensure existing databases also accept the ADMIN role, phone column, and default ADMIN user
+    await pool.query(`
+      ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+      ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER'));
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(20) DEFAULT '';
+    `);
+    const adminHash = await bcrypt.hash('Admin@123', 10);
+    await pool.query(
+      `INSERT INTO users (name, email, password_hash, role, subject, is_epatrika_editor, active)
+       VALUES ($1, $2, $3, 'ADMIN', 'System & Content Administration', true, true)
+       ON CONFLICT (email) DO NOTHING`,
+      ['System Administrator', 'admin@pmshridabra.edu.in', adminHash]
+    );
     console.log('PostgreSQL schema applied.');
     await seedData();
   } catch (err) {

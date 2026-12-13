@@ -21,7 +21,8 @@ export default function OverviewPanel({ user, onNavigate }) {
     return <div className="card">{lang === 'hi' ? 'लोड हो रहा है...' : 'Loading overview...'}</div>;
   }
 
-  const isPrincipalOrVP = ['PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role);
+  const isPrincipalOrVP = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role);
+  const canAccessIct = isPrincipalOrVP || /ict|computer/i.test(user.subject || '');
 
   return (
     <div>
@@ -53,14 +54,16 @@ export default function OverviewPanel({ user, onNavigate }) {
           </div>
         )}
 
-        <div className="stat-card" style={{ borderTopColor: 'var(--warning)' }}>
-          <div className="stat-value" style={{ color: 'var(--warning)' }}>
-            {overview.faultyIctCount}
+        {canAccessIct && (
+          <div className="stat-card" style={{ borderTopColor: 'var(--warning)' }}>
+            <div className="stat-value" style={{ color: 'var(--warning)' }}>
+              {overview.faultyIctCount}
+            </div>
+            <div className="stat-label">
+              {lang === 'hi' ? 'मरम्मत योग्य आईसीटी उपकरण' : 'ICT Assets Need Repair'}
+            </div>
           </div>
-          <div className="stat-label">
-            {lang === 'hi' ? 'मरम्मत योग्य आईसीटी उपकरण' : 'ICT Assets Need Repair'}
-          </div>
-        </div>
+        )}
 
         <div className="stat-card">
           <div className="stat-value">{overview.todayProxyCount}</div>
@@ -75,18 +78,26 @@ export default function OverviewPanel({ user, onNavigate }) {
           {lang === 'hi' ? 'त्वरित कार्य' : 'Quick Actions'}
         </h3>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
-          <button type="button" className="btn btn-primary" onClick={() => onNavigate('proxy')}>
-            🔄 {lang === 'hi' ? 'प्रॉक्सी / वैकल्पिक शिक्षक' : 'Assign Smart Proxy'}
-          </button>
+          {isPrincipalOrVP ? (
+            <button type="button" className="btn btn-primary" onClick={() => onNavigate('proxy')}>
+              🔄 {lang === 'hi' ? 'प्रॉक्सी / वैकल्पिक शिक्षक' : 'Assign Smart Proxy'}
+            </button>
+          ) : (
+            <button type="button" className="btn btn-primary" onClick={() => onNavigate('my-schedule')}>
+              🗓️ {lang === 'hi' ? 'मेरी समय-सारणी व प्रॉक्सी' : 'My Timetable & Proxies'}
+            </button>
+          )}
           <button type="button" className="btn btn-outline" onClick={() => onNavigate('content')}>
-            📢 {lang === 'hi' ? 'नई सूचना प्रकाशित करें' : 'Publish Bilingual Notice'}
+            📢 {lang === 'hi' ? 'सूचना, नोट्स व गैलरी' : 'Notices, Notes & Gallery'}
           </button>
           <button type="button" className="btn btn-outline" onClick={() => onNavigate('sqaf')}>
-            📁 {lang === 'hi' ? 'SQAF निरीक्षण वॉल्ट' : 'SQAF Inspection Vault'}
+            📁 {lang === 'hi' ? 'SQAF / समिति दस्तावेज़' : 'SQAF / Committee Upload'}
           </button>
-          <button type="button" className="btn btn-outline" onClick={() => onNavigate('ict')}>
-            💻 {lang === 'hi' ? 'आईसीटी लैब स्थिति' : 'ICT Lab Tracker'}
-          </button>
+          {canAccessIct && (
+            <button type="button" className="btn btn-outline" onClick={() => onNavigate('ict')}>
+              💻 {lang === 'hi' ? 'आईसीटी लैब ट्रैकर' : 'ICT Lab Tracker'}
+            </button>
+          )}
         </div>
       </div>
     </div>

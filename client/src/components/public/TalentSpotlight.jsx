@@ -78,19 +78,6 @@ export default function TalentSpotlight({ toppers = [], epatrika = [] }) {
           <h3 style={{ marginTop: 0, color: 'var(--primary)' }}>
             🏆 {t('toppersHeading')}
           </h3>
-          <img
-            src="/assets/featured/talent-trophy.webp"
-            alt={lang === 'hi' ? 'मेधावी छात्राओं को शील्ड सम्मान' : 'Students receiving Trophy Shield'}
-            loading="lazy"
-            style={{
-              width: '100%',
-              maxHeight: '190px',
-              objectFit: 'cover',
-              borderRadius: '10px',
-              marginBottom: '0.85rem',
-              border: '1px solid var(--border)',
-            }}
-          />
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
             {toppers.map((topper) => (
               <div key={topper.id} className="topper-item">
@@ -132,20 +119,6 @@ export default function TalentSpotlight({ toppers = [], epatrika = [] }) {
               + {t('submitEpatrika')}
             </button>
           </div>
-
-          <img
-            src="/assets/featured/talent-art.webp"
-            alt={lang === 'hi' ? 'छात्रा द्वारा निर्मित माँ सरस्वती चित्र' : 'Student Maa Saraswati Artwork Presentation'}
-            loading="lazy"
-            style={{
-              width: '100%',
-              maxHeight: '190px',
-              objectFit: 'cover',
-              borderRadius: '10px',
-              marginBottom: '0.85rem',
-              border: '1px solid var(--border)',
-            }}
-          />
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             {epatrika.map((entry) => (

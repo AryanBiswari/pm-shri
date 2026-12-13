@@ -30,7 +30,7 @@ export default function PrincipalAndNotices({ notices = [] }) {
 
   return (
     <section id="notice-board" className="container section">
-      <div className="grid grid-2">
+      <div className="grid grid-2" style={{ alignItems: 'start' }}>
         {/* Left: Principal's Desk */}
         <article className="card principal-card">
           <h2 className="section-title" style={{ marginBottom: 0 }}>

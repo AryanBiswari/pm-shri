@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../../utils/api';
 import { useLanguage } from '../../context/LanguageContext';
 
-export default function IctAssetTracker() {
+export default function IctAssetTracker({ user }) {
   const { lang } = useLanguage();
+  const isPrincipalOrVP = user && ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role);
   const [assets, setAssets] = useState([]);
   const [newAsset, setNewAsset] = useState({
     asset_code: '',
@@ -120,57 +121,59 @@ export default function IctAssetTracker() {
         </div>
       </div>
 
-      <div className="card">
-        <h3 style={{ marginTop: 0, color: 'var(--primary)' }}>
-          {lang === 'hi' ? 'नया उपकरण जोड़ें' : 'Add New ICT Asset'}
-        </h3>
-        <form onSubmit={handleAdd}>
-          <div className="grid grid-2">
-            <div className="form-group">
-              <label className="form-label">Asset Code *</label>
-              <input
-                className="form-control"
-                required
-                placeholder="ICT-PC-04"
-                value={newAsset.asset_code}
-                onChange={(e) => setNewAsset({ ...newAsset, asset_code: e.target.value })}
-              />
+      {isPrincipalOrVP && (
+        <div className="card">
+          <h3 style={{ marginTop: 0, color: 'var(--primary)' }}>
+            {lang === 'hi' ? 'नया उपकरण जोड़ें' : 'Add New ICT Asset'}
+          </h3>
+          <form onSubmit={handleAdd}>
+            <div className="grid grid-2">
+              <div className="form-group">
+                <label className="form-label">Asset Code *</label>
+                <input
+                  className="form-control"
+                  required
+                  placeholder="ICT-PC-04"
+                  value={newAsset.asset_code}
+                  onChange={(e) => setNewAsset({ ...newAsset, asset_code: e.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Location *</label>
+                <select
+                  className="form-control"
+                  value={newAsset.location}
+                  onChange={(e) => setNewAsset({ ...newAsset, location: e.target.value })}
+                >
+                  <option value="Computer Lab">Computer Lab</option>
+                  <option value="Smart Class">Smart Class</option>
+                </select>
+              </div>
             </div>
-            <div className="form-group">
-              <label className="form-label">Location *</label>
-              <select
-                className="form-control"
-                value={newAsset.location}
-                onChange={(e) => setNewAsset({ ...newAsset, location: e.target.value })}
-              >
-                <option value="Computer Lab">Computer Lab</option>
-                <option value="Smart Class">Smart Class</option>
-              </select>
+            <div className="grid grid-2">
+              <div className="form-group">
+                <label className="form-label">Item Name *</label>
+                <input
+                  className="form-control"
+                  required
+                  value={newAsset.item_name}
+                  onChange={(e) => setNewAsset({ ...newAsset, item_name: e.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Remarks</label>
+                <input
+                  className="form-control"
+                  value={newAsset.remarks}
+                  onChange={(e) => setNewAsset({ ...newAsset, remarks: e.target.value })}
+                />
+              </div>
             </div>
-          </div>
-          <div className="grid grid-2">
-            <div className="form-group">
-              <label className="form-label">Item Name *</label>
-              <input
-                className="form-control"
-                required
-                value={newAsset.item_name}
-                onChange={(e) => setNewAsset({ ...newAsset, item_name: e.target.value })}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Remarks</label>
-              <input
-                className="form-control"
-                value={newAsset.remarks}
-                onChange={(e) => setNewAsset({ ...newAsset, remarks: e.target.value })}
-              />
-            </div>
-          </div>
-          {msg && <p style={{ color: 'var(--primary)', fontWeight: 600 }}>{msg}</p>}
-          <button type="submit" className="btn btn-primary">Add Asset</button>
-        </form>
-      </div>
+            {msg && <p style={{ color: 'var(--primary)', fontWeight: 600 }}>{msg}</p>}
+            <button type="submit" className="btn btn-primary">Add Asset</button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,23 +1,136 @@
 const express = require('express');
+const bcrypt = require('bcryptjs');
 const pool = require('../db/pool');
 const {
   verifyToken,
+  requireAdmin,
   requirePrincipalOrVP,
   requireStaff,
   requireEpatrikaEditor,
+  requireIctAccess,
 } = require('../middleware/auth');
 const { handleSingleFile } = require('../middleware/upload');
 
 const router = express.Router();
 
-// All admin routes require valid JWT and staff role
+// All admin routes require valid JWT and staff/admin role
 router.use(verifyToken, requireStaff);
+
+// 0. System Admin: Full User Management (ADMIN only)
+router.get('/users', requireAdmin, async (_req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, name, email, phone, role, subject, is_epatrika_editor, active, created_at
+       FROM users
+       ORDER BY id ASC`
+    );
+    return res.json({ users: rows });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to load users.' });
+  }
+});
+
+router.post('/users', requireAdmin, async (req, res) => {
+  try {
+    const { name, email, phone, password, role, subject, is_epatrika_editor } = req.body || {};
+    const allowedRoles = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER'];
+
+    if (!name || !email || !password || !role) {
+      return res.status(400).json({ error: 'Name, email, password, and role are required.' });
+    }
+    if (!allowedRoles.includes(role.toUpperCase())) {
+      return res.status(400).json({ error: 'Invalid role.' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const { rows } = await pool.query(
+      `INSERT INTO users (name, email, phone, password_hash, role, subject, is_epatrika_editor, active)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, true)
+       RETURNING id, name, email, phone, role, subject, is_epatrika_editor, active, created_at`,
+      [
+        name.trim(),
+        email.trim().toLowerCase(),
+        (phone || '').trim(),
+        passwordHash,
+        role.toUpperCase(),
+        subject || '',
+        Boolean(is_epatrika_editor),
+      ]
+    );
+    return res.status(201).json({ user: rows[0] });
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'A user with this email already exists.' });
+    }
+    console.error('Create user error:', err);
+    return res.status(500).json({ error: 'Failed to create user.' });
+  }
+});
+
+router.patch('/users/:id', requireAdmin, async (req, res) => {
+  try {
+    const { name, email, phone, role, subject, is_epatrika_editor, active, password } = req.body || {};
+    const allowedRoles = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER'];
+
+    if (role && !allowedRoles.includes(role.toUpperCase())) {
+      return res.status(400).json({ error: 'Invalid role.' });
+    }
+
+    const cleanEmail = email && email.trim() ? email.trim().toLowerCase() : null;
+    const passwordHash = password && password.trim() ? await bcrypt.hash(password.trim(), 10) : null;
+    const { rows } = await pool.query(
+      `UPDATE users
+       SET name = COALESCE($1, name),
+           email = COALESCE($2, email),
+           phone = COALESCE($3, phone),
+           role = COALESCE($4, role),
+           subject = COALESCE($5, subject),
+           is_epatrika_editor = COALESCE($6, is_epatrika_editor),
+           active = COALESCE($7, active),
+           password_hash = COALESCE($8, password_hash)
+       WHERE id = $9
+       RETURNING id, name, email, phone, role, subject, is_epatrika_editor, active, created_at`,
+      [
+        name ? name.trim() : null,
+        cleanEmail,
+        phone !== undefined ? phone.trim() : null,
+        role ? role.toUpperCase() : null,
+        subject,
+        is_epatrika_editor,
+        active,
+        passwordHash,
+        req.params.id,
+      ]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'User not found.' });
+    return res.json({ user: rows[0] });
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'A user with this email already exists.' });
+    }
+    console.error('Update user error:', err);
+    return res.status(500).json({ error: 'Failed to update user.' });
+  }
+});
+
+router.delete('/users/:id', requireAdmin, async (req, res) => {
+  try {
+    if (Number(req.params.id) === Number(req.user.id)) {
+      return res.status(400).json({ error: 'You cannot delete your own active admin account.' });
+    }
+    const { rowCount } = await pool.query('DELETE FROM users WHERE id = $1', [req.params.id]);
+    if (rowCount === 0) return res.status(404).json({ error: 'User not found.' });
+    return res.json({ deleted: true });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to delete user.' });
+  }
+});
 
 // 1. Overview counts
 router.get('/overview', async (req, res) => {
   try {
     const today = new Date().toISOString().slice(0, 10);
-    const isPrincipalOrVP = ['PRINCIPAL', 'VICE_PRINCIPAL'].includes(req.user.role);
+    const isPrincipalOrVP = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL'].includes(req.user.role);
 
     const [pendingEpatrika, faultyIct, todayProxies, sqafCount, grievanceRes] = await Promise.all([
       pool.query("SELECT COUNT(*)::int AS cnt FROM epatrika_entries WHERE status = 'PENDING'"),
@@ -80,7 +193,8 @@ router.post('/notices', handleSingleFile('file'), async (req, res) => {
     if (!category || !title_en || !body_en) {
       return res.status(400).json({ error: 'Category, English title, and English body are required.' });
     }
-    const urgentFlag = is_urgent === true || is_urgent === 'true';
+    const isTeacher = req.user.role === 'TEACHER';
+    const urgentFlag = isTeacher ? false : (is_urgent === true || is_urgent === 'true');
 
     const { rows } = await pool.query(
       `INSERT INTO notices (category, title_en, title_hi, body_en, body_hi, is_urgent, attachment_url, created_by)
@@ -129,6 +243,13 @@ router.put('/notices/:id', async (req, res) => {
 
 router.delete('/notices/:id', async (req, res) => {
   try {
+    if (req.user.role === 'TEACHER') {
+      const check = await pool.query('SELECT created_by FROM notices WHERE id = $1', [req.params.id]);
+      if (check.rowCount === 0) return res.status(404).json({ error: 'Notice not found.' });
+      if (Number(check.rows[0].created_by) !== Number(req.user.id)) {
+        return res.status(403).json({ error: 'Teachers can only delete notices they created.' });
+      }
+    }
     const { rowCount } = await pool.query('DELETE FROM notices WHERE id = $1', [req.params.id]);
     if (rowCount === 0) return res.status(404).json({ error: 'Notice not found.' });
     return res.json({ deleted: true });
@@ -137,7 +258,7 @@ router.delete('/notices/:id', async (req, res) => {
   }
 });
 
-// 3. Toppers CRUD
+// 3. Toppers CRUD (Principal / VP / Admin)
 router.get('/toppers', async (_req, res) => {
   try {
     const { rows } = await pool.query('SELECT * FROM toppers ORDER BY academic_year DESC, percentage DESC');
@@ -147,7 +268,7 @@ router.get('/toppers', async (_req, res) => {
   }
 });
 
-router.post('/toppers', handleSingleFile('file'), async (req, res) => {
+router.post('/toppers', requirePrincipalOrVP, handleSingleFile('file'), async (req, res) => {
   try {
     const { student_name, class_grade, stream, percentage, academic_year } = req.body || {};
     if (!student_name || !class_grade || !percentage || !academic_year) {
@@ -166,7 +287,7 @@ router.post('/toppers', handleSingleFile('file'), async (req, res) => {
   }
 });
 
-router.delete('/toppers/:id', async (req, res) => {
+router.delete('/toppers/:id', requirePrincipalOrVP, async (req, res) => {
   try {
     const { rowCount } = await pool.query('DELETE FROM toppers WHERE id = $1', [req.params.id]);
     if (rowCount === 0) return res.status(404).json({ error: 'Topper not found.' });
@@ -327,8 +448,44 @@ router.patch('/epatrika/:id/moderate', requireEpatrikaEditor, async (req, res) =
   }
 });
 
-// 8. Smart Proxy Generator
-router.get('/proxy/available', async (req, res) => {
+// 8. Teacher Read-Only Timetable & Proxy Alerts + Smart Proxy Generator (Principal/VP/Admin)
+router.get('/my-schedule', async (req, res) => {
+  try {
+    const [ttRes, proxyRes] = await Promise.all([
+      pool.query(
+        `SELECT id, day_of_week, period_number, class_grade, subject
+         FROM timetable
+         WHERE teacher_id = $1
+         ORDER BY
+           CASE day_of_week
+             WHEN 'Monday' THEN 1
+             WHEN 'Tuesday' THEN 2
+             WHEN 'Wednesday' THEN 3
+             WHEN 'Thursday' THEN 4
+             WHEN 'Friday' THEN 5
+             WHEN 'Saturday' THEN 6
+           END,
+           period_number ASC`,
+        [req.user.id]
+      ),
+      pool.query(
+        `SELECT p.id, p.date, p.period_number, p.class_grade, abs_u.name AS absent_teacher_name
+         FROM proxy_logs p
+         JOIN users abs_u ON abs_u.id = p.absent_teacher_id
+         WHERE p.substitute_teacher_id = $1 AND p.date >= CURRENT_DATE
+         ORDER BY p.date ASC, p.period_number ASC`,
+        [req.user.id]
+      ),
+    ]);
+
+    return res.json({ timetable: ttRes.rows, proxyAlerts: proxyRes.rows });
+  } catch (err) {
+    console.error('My schedule error:', err);
+    return res.status(500).json({ error: 'Failed to load your timetable and proxy alerts.' });
+  }
+});
+
+router.get('/proxy/available', requirePrincipalOrVP, async (req, res) => {
   try {
     const { day, period, date, absent_teacher_id } = req.query;
     if (!day || !period) {
@@ -391,7 +548,8 @@ router.get('/proxy/logs', async (req, res) => {
     let sql = `SELECT p.*,
                       abs_u.name AS absent_teacher_name,
                       sub_u.name AS substitute_teacher_name,
-                      sub_u.subject AS substitute_subject
+                      sub_u.subject AS substitute_subject,
+                      sub_u.phone AS substitute_phone
                FROM proxy_logs p
                JOIN users abs_u ON abs_u.id = p.absent_teacher_id
                JOIN users sub_u ON sub_u.id = p.substitute_teacher_id`;
@@ -408,9 +566,9 @@ router.get('/proxy/logs', async (req, res) => {
   }
 });
 
-router.post('/proxy/assign', async (req, res) => {
+router.post('/proxy/assign', requirePrincipalOrVP, async (req, res) => {
   try {
-    const { date, period_number, class_grade, absent_teacher_id, substitute_teacher_id } = req.body || {};
+    const { date, period_number, class_grade, absent_teacher_id, substitute_teacher_id, lang } = req.body || {};
     if (!date || !period_number || !class_grade || !absent_teacher_id || !substitute_teacher_id) {
       return res.status(400).json({ error: 'All proxy assignment fields are required.' });
     }
@@ -427,14 +585,64 @@ router.post('/proxy/assign', async (req, res) => {
        RETURNING *`,
       [date, Number(period_number), class_grade, Number(absent_teacher_id), Number(substitute_teacher_id)]
     );
-    return res.status(201).json({ proxy: rows[0] });
+
+    // Prepare mobile notification (optional Fast2SMS gateway + WhatsApp/SMS links)
+    const teacherLookup = await pool.query(
+      'SELECT id, name, phone FROM users WHERE id = ANY($1::int[])',
+      [[Number(absent_teacher_id), Number(substitute_teacher_id)]]
+    );
+    const absentTeacher = teacherLookup.rows.find((u) => u.id === Number(absent_teacher_id)) || { name: 'Colleague' };
+    const subTeacher = teacherLookup.rows.find((u) => u.id === Number(substitute_teacher_id)) || { name: 'Teacher', phone: '' };
+
+    const alertMessage =
+      lang === 'hi'
+        ? `पीएम श्री शा.क.उ.मा.वि. डबरा — प्रॉक्सी सूचना: आदरणीय ${subTeacher.name}, कृपया दिनांक ${date} को कालखंड ${period_number} में कक्षा ${class_grade} का अध्यापन करें, क्योंकि ${absentTeacher.name} आज अनुपलब्ध हैं।`
+        : `PM SHRI GGHS Dabra — Proxy Alert: Dear ${subTeacher.name}, please teach Class ${class_grade} in Period ${period_number} on ${date} because ${absentTeacher.name} is unavailable today.`;
+    const digits = (subTeacher.phone || '').replace(/\D/g, '');
+    const waDigits = digits.length === 10 ? `91${digits}` : digits;
+
+    let smsStatus = digits ? 'READY_FOR_WHATSAPP_OR_SMS' : 'NO_PHONE_ON_FILE';
+    if (process.env.FAST2SMS_API_KEY && digits.length >= 10) {
+      try {
+        const smsRes = await fetch('https://www.fast2sms.com/dev/bulkV2', {
+          method: 'POST',
+          headers: {
+            authorization: process.env.FAST2SMS_API_KEY,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            route: 'q',
+            message: alertMessage,
+            numbers: digits.slice(-10),
+          }),
+        });
+        smsStatus = smsRes.ok ? 'SENT_VIA_SMS_GATEWAY' : 'GATEWAY_ERROR_USE_WHATSAPP';
+      } catch {
+        smsStatus = 'GATEWAY_ERROR_USE_WHATSAPP';
+      }
+    }
+
+    return res.status(201).json({
+      proxy: rows[0],
+      notification: {
+        phone: subTeacher.phone || '',
+        message: alertMessage,
+        smsStatus,
+        whatsappUrl: waDigits
+          ? `https://wa.me/${waDigits}?text=${encodeURIComponent(alertMessage)}`
+          : `https://wa.me/?text=${encodeURIComponent(alertMessage)}`,
+        smsUrl: digits
+          ? `sms:${digits}?body=${encodeURIComponent(alertMessage)}`
+          : `sms:?body=${encodeURIComponent(alertMessage)}`,
+      },
+    });
   } catch (err) {
     console.error('Proxy assign error:', err);
     return res.status(500).json({ error: 'Failed to assign proxy.' });
   }
 });
 
-router.delete('/proxy/:id', async (req, res) => {
+router.delete('/proxy/:id', requirePrincipalOrVP, async (req, res) => {
   try {
     const { rowCount } = await pool.query('DELETE FROM proxy_logs WHERE id = $1', [req.params.id]);
     if (rowCount === 0) return res.status(404).json({ error: 'Proxy log not found.' });
@@ -505,8 +713,8 @@ router.delete('/sqaf/:id', requirePrincipalOrVP, async (req, res) => {
   }
 });
 
-// 10. ICT & Computer Lab Asset Tracker
-router.get('/ict-assets', async (_req, res) => {
+// 10. ICT & Computer Lab Asset Tracker (Admin / Principal / VP / ICT Teacher)
+router.get('/ict-assets', requireIctAccess, async (_req, res) => {
   try {
     const { rows } = await pool.query('SELECT * FROM ict_assets ORDER BY location ASC, asset_code ASC');
     return res.json({ assets: rows });
@@ -515,7 +723,7 @@ router.get('/ict-assets', async (_req, res) => {
   }
 });
 
-router.post('/ict-assets', async (req, res) => {
+router.post('/ict-assets', requirePrincipalOrVP, async (req, res) => {
   try {
     const { asset_code, item_name, location, status, remarks } = req.body || {};
     if (!asset_code || !item_name || !location) {
@@ -533,7 +741,7 @@ router.post('/ict-assets', async (req, res) => {
   }
 });
 
-router.patch('/ict-assets/:id', async (req, res) => {
+router.patch('/ict-assets/:id', requireIctAccess, async (req, res) => {
   try {
     const { status, remarks } = req.body || {};
     const { rows } = await pool.query(

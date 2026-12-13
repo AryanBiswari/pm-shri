@@ -10,6 +10,8 @@ import IctAssetTracker from '../components/admin/IctAssetTracker';
 import EpatrikaModeration from '../components/admin/EpatrikaModeration';
 import ContentManager from '../components/admin/ContentManager';
 import GrievanceInbox from '../components/admin/GrievanceInbox';
+import UserManager from '../components/admin/UserManager';
+import MyTimetablePanel from '../components/admin/MyTimetablePanel';
 
 export default function DashboardPage() {
   const { lang, toggleLanguage, theme, toggleTheme } = useLanguage();
@@ -21,16 +23,20 @@ export default function DashboardPage() {
     return <Navigate to="/login" replace />;
   }
 
-  const isPrincipalOrVP = ['PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role);
+  const isAdmin = user.role === 'ADMIN';
+  const isPrincipalOrVP = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role);
   const canModerateEpatrika = isPrincipalOrVP || user.is_epatrika_editor;
+  const canAccessIct = isPrincipalOrVP || /ict|computer/i.test(user.subject || '');
 
   const navItems = [
     { key: 'overview', icon: '📊', labelEn: 'Overview', labelHi: 'अवलोकन', visible: true },
-    { key: 'proxy', icon: '🔄', labelEn: 'Smart Proxy Manager', labelHi: 'स्मार्ट प्रॉक्सी', visible: true },
-    { key: 'sqaf', icon: '📁', labelEn: 'SQAF Inspection Vault', labelHi: 'SQAF निरीक्षण वॉल्ट', visible: true },
-    { key: 'ict', icon: '💻', labelEn: 'ICT & Lab Tracker', labelHi: 'आईसीटी लैब ट्रैकर', visible: true },
+    { key: 'users', icon: '👥', labelEn: 'User Management', labelHi: 'उपयोगकर्ता प्रबंधन', visible: isAdmin },
+    { key: 'proxy', icon: '🔄', labelEn: 'Smart Proxy Manager', labelHi: 'स्मार्ट प्रॉक्सी', visible: isPrincipalOrVP },
+    { key: 'my-schedule', icon: '🗓️', labelEn: 'My Timetable & Proxies', labelHi: 'मेरी समय-सारणी व प्रॉक्सी', visible: !isPrincipalOrVP },
+    { key: 'sqaf', icon: '📁', labelEn: 'SQAF / Committee Upload', labelHi: 'SQAF / समिति दस्तावेज़', visible: true },
+    { key: 'ict', icon: '💻', labelEn: 'ICT & Lab Tracker', labelHi: 'आईसीटी लैब ट्रैकर', visible: canAccessIct },
     { key: 'epatrika', icon: '✍️', labelEn: 'E-Patrika Queue', labelHi: 'ई-पत्रिका समीक्षा', visible: canModerateEpatrika },
-    { key: 'content', icon: '📢', labelEn: 'Content & Notices', labelHi: 'सूचना व सामग्री', visible: true },
+    { key: 'content', icon: '📢', labelEn: 'Notices, Notes & Gallery', labelHi: 'सूचना, नोट्स व गैलरी', visible: true },
     { key: 'grievances', icon: '🔒', labelEn: 'Grievance Inbox', labelHi: 'गोपनीय शिकायतें', visible: isPrincipalOrVP },
   ].filter((item) => item.visible);
 
@@ -86,9 +92,11 @@ export default function DashboardPage() {
 
         <main className="admin-content">
           {activeTab === 'overview' && <OverviewPanel user={user} onNavigate={setActiveTab} />}
-          {activeTab === 'proxy' && <ProxyManager />}
+          {activeTab === 'users' && isAdmin && <UserManager currentUser={user} />}
+          {activeTab === 'proxy' && isPrincipalOrVP && <ProxyManager />}
+          {activeTab === 'my-schedule' && !isPrincipalOrVP && <MyTimetablePanel user={user} />}
           {activeTab === 'sqaf' && <SqafVault user={user} />}
-          {activeTab === 'ict' && <IctAssetTracker />}
+          {activeTab === 'ict' && canAccessIct && <IctAssetTracker user={user} />}
           {activeTab === 'epatrika' && canModerateEpatrika && <EpatrikaModeration />}
           {activeTab === 'content' && <ContentManager user={user} />}
           {activeTab === 'grievances' && isPrincipalOrVP && <GrievanceInbox />}

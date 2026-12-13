@@ -16,6 +16,8 @@ export default function ProxyManager() {
   const [substituteId, setSubstituteId] = useState('');
   const [logs, setLogs] = useState([]);
   const [statusMsg, setStatusMsg] = useState('');
+  const [alertInfo, setAlertInfo] = useState(null);
+  const [sentConfirmed, setSentConfirmed] = useState(false);
 
   const selectedDay = (() => {
     const d = new Date(`${date}T00:00:00`);
@@ -66,8 +68,10 @@ export default function ProxyManager() {
   const handleAssign = async (e) => {
     e.preventDefault();
     setStatusMsg('');
+    setAlertInfo(null);
+    setSentConfirmed(false);
     try {
-      await apiRequest('/api/admin/proxy/assign', {
+      const res = await apiRequest('/api/admin/proxy/assign', {
         method: 'POST',
         body: JSON.stringify({
           date,
@@ -75,9 +79,21 @@ export default function ProxyManager() {
           class_grade: classGrade,
           absent_teacher_id: Number(absentId),
           substitute_teacher_id: Number(substituteId),
+          lang,
         }),
       });
-      setStatusMsg(lang === 'hi' ? 'प्रॉक्सी सफलतापूर्वक आवंटित हो गई।' : 'Proxy assigned successfully.');
+      const autoSent = res.notification?.smsStatus === 'SENT_VIA_SMS_GATEWAY';
+      setSentConfirmed(autoSent);
+      setStatusMsg(
+        autoSent
+          ? lang === 'hi'
+            ? 'प्रॉक्सी आवंटित हो गई और एसएमएस सफलतापूर्वक भेजा गया।'
+            : 'Proxy assigned and SMS sent successfully.'
+          : lang === 'hi'
+          ? 'प्रॉक्सी आवंटित हो गई। शिक्षक को संदेश भेजने के लिए नीचे क्लिक करें।'
+          : 'Proxy assigned. Click a send button below to message the teacher.'
+      );
+      if (res.notification) setAlertInfo(res.notification);
       loadLogs();
     } catch (err) {
       setStatusMsg(err.message);
@@ -190,6 +206,48 @@ export default function ProxyManager() {
 
           {statusMsg && <p style={{ color: 'var(--primary)', fontWeight: 600 }}>{statusMsg}</p>}
 
+          {alertInfo && (
+            <div className="notice-item" style={{ marginBottom: '0.9rem', borderLeftColor: sentConfirmed ? 'var(--success)' : 'var(--accent)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.4rem' }}>
+                <strong>📱 {lang === 'hi' ? 'शिक्षक मोबाइल संदेश अलर्ट' : 'Teacher Mobile Alert'}</strong>
+                <span className={`badge ${sentConfirmed ? 'badge-success' : 'badge-info'}`}>
+                  {sentConfirmed
+                    ? lang === 'hi'
+                      ? '✓ संदेश भेजा गया'
+                      : '✓ Message Sent'
+                    : lang === 'hi'
+                    ? 'भेजना शेष'
+                    : 'Pending Send'}
+                </span>
+              </div>
+              <p style={{ margin: '0 0 0.6rem', fontSize: '0.9rem' }}>{alertInfo.message}</p>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <a
+                  href={alertInfo.whatsappUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    setSentConfirmed(true);
+                    setStatusMsg(lang === 'hi' ? 'प्रॉक्सी संदेश सफलतापूर्वक भेजा गया!' : 'Proxy message sent successfully!');
+                  }}
+                >
+                  📲 {lang === 'hi' ? 'व्हाट्सएप संदेश भेजें ↗' : 'Send WhatsApp Alert ↗'}
+                </a>
+                <a
+                  href={alertInfo.smsUrl}
+                  className="btn btn-outline btn-sm"
+                  onClick={() => {
+                    setSentConfirmed(true);
+                    setStatusMsg(lang === 'hi' ? 'प्रॉक्सी एसएमएस सफलतापूर्वक भेजा गया!' : 'Proxy SMS sent successfully!');
+                  }}
+                >
+                  💬 {lang === 'hi' ? 'मोबाइल एसएमएस भेजें' : 'Send Mobile SMS'}
+                </a>
+              </div>
+            </div>
+          )}
+
           <button type="submit" className="btn btn-primary" disabled={!substituteId}>
             ✓ {lang === 'hi' ? '1-क्लिक प्रॉक्सी आवंटित करें' : 'Assign Proxy'}
           </button>
@@ -226,7 +284,34 @@ export default function ProxyManager() {
                     <td>{log.class_grade}</td>
                     <td>{log.absent_teacher_name}</td>
                     <td><strong>{log.substitute_teacher_name}</strong> ({log.substitute_subject})</td>
-                    <td className="no-print">
+                    <td className="no-print" style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                      {(() => {
+                        const dateStr = String(log.date).slice(0, 10);
+                        const msgText =
+                          lang === 'hi'
+                            ? `पीएम श्री शा.क.उ.मा.वि. डबरा — प्रॉक्सी सूचना: आदरणीय ${log.substitute_teacher_name}, कृपया दिनांक ${dateStr} को कालखंड ${log.period_number} में कक्षा ${log.class_grade} का अध्यापन करें, क्योंकि ${log.absent_teacher_name} आज अनुपलब्ध हैं।`
+                            : `PM SHRI GGHS Dabra — Proxy Alert: Dear ${log.substitute_teacher_name}, please teach Class ${log.class_grade} in Period ${log.period_number} on ${dateStr} because ${log.absent_teacher_name} is unavailable today.`;
+                        const digits = (log.substitute_phone || '').replace(/\D/g, '');
+                        const waDigits = digits.length === 10 ? `91${digits}` : digits;
+                        return (
+                          <>
+                            <a
+                              href={waDigits ? `https://wa.me/${waDigits}?text=${encodeURIComponent(msgText)}` : `https://wa.me/?text=${encodeURIComponent(msgText)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn btn-outline btn-sm"
+                            >
+                              WhatsApp ↗
+                            </a>
+                            <a
+                              href={digits ? `sms:${digits}?body=${encodeURIComponent(msgText)}` : `sms:?body=${encodeURIComponent(msgText)}`}
+                              className="btn btn-outline btn-sm"
+                            >
+                              SMS
+                            </a>
+                          </>
+                        );
+                      })()}
                       <button
                         type="button"
                         className="btn btn-outline btn-sm"

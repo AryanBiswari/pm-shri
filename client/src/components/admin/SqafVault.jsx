@@ -30,7 +30,7 @@ export default function SqafVault({ user }) {
 
   const coveredPillars = new Set(docs.map((d) => d.pillar)).size;
   const readinessPct = Math.round((coveredPillars / PILLARS.length) * 100);
-  const isPrincipalOrVP = ['PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role);
+  const isPrincipalOrVP = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role);
 
   const handleUpload = async (e) => {
     e.preventDefault();

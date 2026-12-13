@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
+    "dev": "nodemon index.js",
     "init-db": "node db/init.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -21,5 +22,8 @@
     "multer": "^2.5.0",
     "pg": "^8.23.1",
     "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
   }
 }
