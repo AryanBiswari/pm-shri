@@ -34,7 +34,7 @@ export default function ProxyManager() {
   useEffect(() => {
     apiRequest('/api/admin/teachers')
       .then((res) => {
-        const list = (res.teachers || []).filter((t) => t.role !== 'PRINCIPAL');
+        const list = (res.teachers || []).filter((t) => ['TEACHER', 'VICE_PRINCIPAL'].includes(t.role));
         setTeachers(list);
         if (list.length > 0) setAbsentId(String(list[0].id));
       })

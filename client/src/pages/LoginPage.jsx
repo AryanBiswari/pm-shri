@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { apiRequest, setAuthSession } from '../utils/api';
 import TopIdentityBar from '../components/public/TopIdentityBar';
+import PasswordInput from '../components/common/PasswordInput';
 
 export default function LoginPage() {
   const { lang } = useLanguage();
@@ -59,9 +60,7 @@ export default function LoginPage() {
 
             <div className="form-group">
               <label className="form-label">{lang === 'hi' ? 'पासवर्ड' : 'Password'}</label>
-              <input
-                type="password"
-                className="form-control"
+              <PasswordInput
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

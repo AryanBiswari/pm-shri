@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../../utils/api';
 import { useLanguage } from '../../context/LanguageContext';
+import PasswordInput from '../common/PasswordInput';
 
 export default function UserManager({ currentUser }) {
   const { lang } = useLanguage();
@@ -140,7 +141,11 @@ export default function UserManager({ currentUser }) {
             </div>
             <div className="form-group">
               <label className="form-label">Password *</label>
-              <input type="password" className="form-control" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+              <PasswordInput
+                required
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+              />
             </div>
             <div className="form-group">
               <label className="form-label">Role *</label>
@@ -197,9 +202,7 @@ export default function UserManager({ currentUser }) {
               </div>
               <div className="form-group">
                 <label className="form-label">New Password (leave blank to keep current password)</label>
-                <input
-                  type="password"
-                  className="form-control"
+                <PasswordInput
                   placeholder="Enter new password..."
                   value={editForm.password}
                   onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
