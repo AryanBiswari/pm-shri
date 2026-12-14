@@ -652,6 +652,158 @@ router.delete('/proxy/:id', requirePrincipalOrVP, async (req, res) => {
   }
 });
 
+// 8b. Timetable Management for Teachers (Admin, Principal, Vice Principal)
+const VALID_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+async function validateTimetablePayload({ day_of_week, period_number, class_grade, subject, teacher_id }) {
+  const periodNum = Number(period_number);
+  const teacherIdNum = Number(teacher_id);
+  const cleanClass = (class_grade || '').trim();
+  const cleanSubject = (subject || '').trim();
+
+  if (!VALID_DAYS.includes(day_of_week)) {
+    return { error: 'Valid day_of_week (Monday–Saturday) is required.', status: 400 };
+  }
+  if (!Number.isInteger(periodNum) || periodNum < 1 || periodNum > 8) {
+    return { error: 'period_number must be an integer between 1 and 8.', status: 400 };
+  }
+  if (!cleanClass || !cleanSubject || !Number.isInteger(teacherIdNum) || teacherIdNum <= 0) {
+    return { error: 'class_grade, subject, and teacher_id are required.', status: 400 };
+  }
+
+  const { rows: teacherRows } = await pool.query(
+    `SELECT id, role, active FROM users WHERE id = $1`,
+    [teacherIdNum]
+  );
+  if (teacherRows.length === 0 || !teacherRows[0].active) {
+    return { error: 'Selected teacher was not found or is inactive.', status: 404 };
+  }
+  if (!['TEACHER', 'VICE_PRINCIPAL'].includes(teacherRows[0].role)) {
+    return { error: 'Timetable slots can only be assigned to Teachers or Vice Principal.', status: 400 };
+  }
+
+  return {
+    data: {
+      day_of_week,
+      period_number: periodNum,
+      class_grade: cleanClass,
+      subject: cleanSubject,
+      teacher_id: teacherIdNum,
+    },
+  };
+}
+
+function sendTimetableError(res, err, fallbackMsg) {
+  if (err && err.code === '23505') {
+    const detail = `${err.constraint || ''} ${err.detail || ''}`.toLowerCase();
+    if (detail.includes('teacher_id')) {
+      return res.status(409).json({
+        error: 'This teacher is already assigned to another class in the selected day and period.',
+      });
+    }
+    return res.status(409).json({
+      error: 'This class already has a teacher assigned in the selected day and period.',
+    });
+  }
+  console.error(fallbackMsg, err);
+  return res.status(500).json({ error: fallbackMsg });
+}
+
+router.get('/timetable', requirePrincipalOrVP, async (req, res) => {
+  try {
+    const { teacher_id, day_of_week, class_grade } = req.query;
+    const conditions = [];
+    const params = [];
+
+    if (teacher_id && teacher_id !== 'ALL') {
+      params.push(Number(teacher_id));
+      conditions.push(`t.teacher_id = $${params.length}`);
+    }
+    if (day_of_week && day_of_week !== 'ALL') {
+      params.push(day_of_week);
+      conditions.push(`t.day_of_week = $${params.length}`);
+    }
+    if (class_grade && class_grade !== 'ALL') {
+      params.push(class_grade);
+      conditions.push(`t.class_grade = $${params.length}`);
+    }
+
+    let sql = `SELECT t.id, t.day_of_week, t.period_number, t.class_grade, t.subject, t.teacher_id,
+                      u.name AS teacher_name, u.role AS teacher_role, u.subject AS teacher_subject
+               FROM timetable t
+               JOIN users u ON u.id = t.teacher_id`;
+    if (conditions.length > 0) {
+      sql += ' WHERE ' + conditions.join(' AND ');
+    }
+    sql += ` ORDER BY
+      CASE t.day_of_week
+        WHEN 'Monday' THEN 1
+        WHEN 'Tuesday' THEN 2
+        WHEN 'Wednesday' THEN 3
+        WHEN 'Thursday' THEN 4
+        WHEN 'Friday' THEN 5
+        WHEN 'Saturday' THEN 6
+      END,
+      t.period_number ASC,
+      t.class_grade ASC`;
+
+    const { rows } = await pool.query(sql, params);
+    return res.json({ timetable: rows });
+  } catch (err) {
+    console.error('Admin timetable list error:', err);
+    return res.status(500).json({ error: 'Failed to load timetable.' });
+  }
+});
+
+router.post('/timetable', requirePrincipalOrVP, async (req, res) => {
+  try {
+    const check = await validateTimetablePayload(req.body || {});
+    if (check.error) return res.status(check.status).json({ error: check.error });
+    const { day_of_week, period_number, class_grade, subject, teacher_id } = check.data;
+
+    const { rows } = await pool.query(
+      `INSERT INTO timetable (day_of_week, period_number, class_grade, subject, teacher_id)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [day_of_week, period_number, class_grade, subject, teacher_id]
+    );
+    return res.status(201).json({ slot: rows[0] });
+  } catch (err) {
+    return sendTimetableError(res, err, 'Failed to create timetable slot.');
+  }
+});
+
+router.patch('/timetable/:id', requirePrincipalOrVP, async (req, res) => {
+  try {
+    const check = await validateTimetablePayload(req.body || {});
+    if (check.error) return res.status(check.status).json({ error: check.error });
+    const { day_of_week, period_number, class_grade, subject, teacher_id } = check.data;
+
+    const { rows } = await pool.query(
+      `UPDATE timetable
+       SET day_of_week = $1, period_number = $2, class_grade = $3, subject = $4, teacher_id = $5
+       WHERE id = $6
+       RETURNING *`,
+      [day_of_week, period_number, class_grade, subject, teacher_id, req.params.id]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'Timetable slot not found.' });
+    return res.json({ slot: rows[0] });
+  } catch (err) {
+    return sendTimetableError(res, err, 'Failed to update timetable slot.');
+  }
+});
+
+router.delete('/timetable/:id', requirePrincipalOrVP, async (req, res) => {
+  try {
+    const { rowCount } = await pool.query('DELETE FROM timetable WHERE id = $1', [req.params.id]);
+    if (rowCount === 0) return res.status(404).json({ error: 'Timetable slot not found.' });
+    return res.json({ deleted: true });
+  } catch (err) {
+    console.error('Admin timetable delete error:', err);
+    return res.status(500).json({ error: 'Failed to delete timetable slot.' });
+  }
+});
+
 // 9. SQAF & PM SHRI Inspection Vault
 router.get('/sqaf', async (req, res) => {
   try {

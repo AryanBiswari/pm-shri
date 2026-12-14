@@ -12,6 +12,7 @@ import ContentManager from '../components/admin/ContentManager';
 import GrievanceInbox from '../components/admin/GrievanceInbox';
 import UserManager from '../components/admin/UserManager';
 import MyTimetablePanel from '../components/admin/MyTimetablePanel';
+import TimetableManager from '../components/admin/TimetableManager';
 
 export default function DashboardPage() {
   const { lang, toggleLanguage, theme, toggleTheme } = useLanguage();
@@ -32,6 +33,7 @@ export default function DashboardPage() {
     { key: 'overview', icon: '📊', labelEn: 'Overview', labelHi: 'अवलोकन', visible: true },
     { key: 'users', icon: '👥', labelEn: 'User Management', labelHi: 'उपयोगकर्ता प्रबंधन', visible: isAdmin },
     { key: 'proxy', icon: '🔄', labelEn: 'Smart Proxy Manager', labelHi: 'स्मार्ट प्रॉक्सी', visible: isPrincipalOrVP },
+    { key: 'timetable-manager', icon: '📅', labelEn: 'Timetable Manager', labelHi: 'समय-सारणी प्रबंधन', visible: isPrincipalOrVP },
     { key: 'my-schedule', icon: '🗓️', labelEn: 'My Timetable & Proxies', labelHi: 'मेरी समय-सारणी व प्रॉक्सी', visible: !isPrincipalOrVP },
     { key: 'sqaf', icon: '📁', labelEn: 'SQAF / Committee Upload', labelHi: 'SQAF / समिति दस्तावेज़', visible: true },
     { key: 'ict', icon: '💻', labelEn: 'ICT & Lab Tracker', labelHi: 'आईसीटी लैब ट्रैकर', visible: canAccessIct },
@@ -94,6 +96,7 @@ export default function DashboardPage() {
           {activeTab === 'overview' && <OverviewPanel user={user} onNavigate={setActiveTab} />}
           {activeTab === 'users' && isAdmin && <UserManager currentUser={user} />}
           {activeTab === 'proxy' && isPrincipalOrVP && <ProxyManager />}
+          {activeTab === 'timetable-manager' && isPrincipalOrVP && <TimetableManager />}
           {activeTab === 'my-schedule' && !isPrincipalOrVP && <MyTimetablePanel user={user} />}
           {activeTab === 'sqaf' && <SqafVault user={user} />}
           {activeTab === 'ict' && canAccessIct && <IctAssetTracker user={user} />}
