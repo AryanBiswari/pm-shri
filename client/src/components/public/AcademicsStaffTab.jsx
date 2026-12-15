@@ -64,7 +64,7 @@ export default function AcademicsStaffTab({ toppers = [] }) {
                   <td><strong>{member.name}</strong></td>
                   <td><span className="badge badge-info">{member.role}</span></td>
                   <td>{member.subject || '—'}</td>
-                  <td>{QUALIFICATION_MAP[member.role] || 'B.Ed. / Post Graduate'}</td>
+                  <td>{member.qualification?.trim() || QUALIFICATION_MAP[member.role] || 'B.Ed. / Post Graduate'}</td>
                 </tr>
               ))}
             </tbody>

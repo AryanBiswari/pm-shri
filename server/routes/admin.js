@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const pool = require('../db/pool');
@@ -20,7 +22,7 @@ router.use(verifyToken, requireStaff);
 router.get('/users', requireAdmin, async (_req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT id, name, email, phone, role, subject, is_epatrika_editor, active, created_at
+      `SELECT id, name, email, phone, role, subject, qualification, is_epatrika_editor, active, created_at
        FROM users
        ORDER BY id ASC`
     );
@@ -32,7 +34,7 @@ router.get('/users', requireAdmin, async (_req, res) => {
 
 router.post('/users', requireAdmin, async (req, res) => {
   try {
-    const { name, email, phone, password, role, subject, is_epatrika_editor } = req.body || {};
+    const { name, email, phone, password, role, subject, qualification, is_epatrika_editor } = req.body || {};
     const allowedRoles = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER'];
 
     if (!name || !email || !password || !role) {
@@ -44,9 +46,9 @@ router.post('/users', requireAdmin, async (req, res) => {
 
     const passwordHash = await bcrypt.hash(password, 10);
     const { rows } = await pool.query(
-      `INSERT INTO users (name, email, phone, password_hash, role, subject, is_epatrika_editor, active)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, true)
-       RETURNING id, name, email, phone, role, subject, is_epatrika_editor, active, created_at`,
+      `INSERT INTO users (name, email, phone, password_hash, role, subject, qualification, is_epatrika_editor, active)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true)
+       RETURNING id, name, email, phone, role, subject, qualification, is_epatrika_editor, active, created_at`,
       [
         name.trim(),
         email.trim().toLowerCase(),
@@ -54,6 +56,7 @@ router.post('/users', requireAdmin, async (req, res) => {
         passwordHash,
         role.toUpperCase(),
         subject || '',
+        (qualification || '').trim(),
         Boolean(is_epatrika_editor),
       ]
     );
@@ -69,7 +72,7 @@ router.post('/users', requireAdmin, async (req, res) => {
 
 router.patch('/users/:id', requireAdmin, async (req, res) => {
   try {
-    const { name, email, phone, role, subject, is_epatrika_editor, active, password } = req.body || {};
+    const { name, email, phone, role, subject, qualification, is_epatrika_editor, active, password } = req.body || {};
     const allowedRoles = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER'];
 
     if (role && !allowedRoles.includes(role.toUpperCase())) {
@@ -85,17 +88,19 @@ router.patch('/users/:id', requireAdmin, async (req, res) => {
            phone = COALESCE($3, phone),
            role = COALESCE($4, role),
            subject = COALESCE($5, subject),
-           is_epatrika_editor = COALESCE($6, is_epatrika_editor),
-           active = COALESCE($7, active),
-           password_hash = COALESCE($8, password_hash)
-       WHERE id = $9
-       RETURNING id, name, email, phone, role, subject, is_epatrika_editor, active, created_at`,
+           qualification = COALESCE($6, qualification),
+           is_epatrika_editor = COALESCE($7, is_epatrika_editor),
+           active = COALESCE($8, active),
+           password_hash = COALESCE($9, password_hash)
+       WHERE id = $10
+       RETURNING id, name, email, phone, role, subject, qualification, is_epatrika_editor, active, created_at`,
       [
         name ? name.trim() : null,
         cleanEmail,
         phone !== undefined ? phone.trim() : null,
         role ? role.toUpperCase() : null,
         subject,
+        qualification !== undefined ? qualification.trim() : null,
         is_epatrika_editor,
         active,
         passwordHash,
@@ -370,7 +375,11 @@ router.delete('/study-materials/:id', async (req, res) => {
 // 6. Gallery CRUD
 router.get('/gallery', async (_req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM gallery ORDER BY created_at DESC');
+    const { rows } = await pool.query(
+      `SELECT * FROM gallery
+       WHERE image_url NOT LIKE '/assets/gallery-%'
+       ORDER BY created_at DESC, id DESC`
+    );
     return res.json({ gallery: rows });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to fetch gallery.' });
@@ -399,8 +408,15 @@ router.post('/gallery', handleSingleFile('file'), async (req, res) => {
 
 router.delete('/gallery/:id', async (req, res) => {
   try {
-    const { rowCount } = await pool.query('DELETE FROM gallery WHERE id = $1', [req.params.id]);
-    if (rowCount === 0) return res.status(404).json({ error: 'Gallery item not found.' });
+    const { rows } = await pool.query('DELETE FROM gallery WHERE id = $1 RETURNING image_url', [req.params.id]);
+    if (rows.length === 0) return res.status(404).json({ error: 'Gallery item not found.' });
+
+    const imgUrl = rows[0].image_url || '';
+    if (imgUrl.startsWith('/uploads/images/')) {
+      const filePath = path.join(__dirname, '..', imgUrl.replace(/^\//, ''));
+      fs.promises.unlink(filePath).catch(() => {});
+    }
+
     return res.json({ deleted: true });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to delete gallery item.' });

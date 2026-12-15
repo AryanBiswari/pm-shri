@@ -4,6 +4,7 @@ const cors = require('cors');
 require('dotenv').config();
 
 const pool = require('./db/pool');
+const { ensureSchema } = require('./db/ensureSchema');
 const authRoutes = require('./routes/auth');
 const publicRoutes = require('./routes/public');
 const adminRoutes = require('./routes/admin');
@@ -44,6 +45,10 @@ app.use('/api/admin', adminRoutes);
 app.use((err, _req, res, _next) => {
   console.error('Unhandled server error:', err);
   res.status(500).json({ error: 'Internal server error.' });
+});
+
+ensureSchema().catch((err) => {
+  console.error('Schema migration warning:', err.message);
 });
 
 app.listen(PORT, () => {

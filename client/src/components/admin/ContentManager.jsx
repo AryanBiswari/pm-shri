@@ -50,9 +50,10 @@ export default function ContentManager({ user }) {
   const [galForm, setGalForm] = useState({
     event_title_en: '',
     event_title_hi: '',
-    category: 'ACADEMIC',
+    category: 'CULTURAL',
   });
   const [galFile, setGalFile] = useState(null);
+  const [galInputKey, setGalInputKey] = useState(0);
 
   const [msg, setMsg] = useState('');
 
@@ -140,8 +141,9 @@ export default function ContentManager({ user }) {
       fd.append('category', galForm.category);
       fd.append('file', galFile);
       await apiRequest('/api/admin/gallery', { method: 'POST', body: fd });
-      setGalForm({ event_title_en: '', event_title_hi: '', category: 'ACADEMIC' });
+      setGalForm({ event_title_en: '', event_title_hi: '', category: 'CULTURAL' });
       setGalFile(null);
+      setGalInputKey((k) => k + 1);
       setMsg(lang === 'hi' ? 'फ़ोटो संपीड़ित कर गैलरी में जोड़ा गया।' : 'Compressed photo uploaded to gallery.');
       refreshAll();
     } catch (err) {
@@ -399,22 +401,55 @@ export default function ContentManager({ user }) {
               </div>
               <div className="form-group">
                 <label className="form-label">Category</label>
-                <input className="form-control" value={galForm.category} onChange={(e) => setGalForm({ ...galForm, category: e.target.value })} />
+                <select className="form-control" value={galForm.category} onChange={(e) => setGalForm({ ...galForm, category: e.target.value })}>
+                  <option value="NATIONAL">NATIONAL (National Days)</option>
+                  <option value="CULTURAL">CULTURAL (Cultural &amp; Events)</option>
+                  <option value="STEM">STEM (Labs &amp; STEM)</option>
+                  <option value="ECO_VISITS">ECO_VISITS (Green &amp; Visits)</option>
+                  <option value="WELFARE">WELFARE (Campus &amp; Welfare)</option>
+                </select>
               </div>
               <div className="form-group">
                 <label className="form-label">Photo File *</label>
-                <input type="file" accept="image/*" className="form-control" onChange={(e) => setGalFile(e.target.files?.[0] || null)} />
+                <input key={galInputKey} type="file" accept="image/*" className="form-control" onChange={(e) => setGalFile(e.target.files?.[0] || null)} />
               </div>
             </div>
-            <button type="submit" className="btn btn-primary">Compress & Upload</button>
+            <button type="submit" className="btn btn-primary">Compress &amp; Upload</button>
           </form>
 
-          {gallery.map((g) => (
-            <div key={g.id} className="topper-item" style={{ marginBottom: '0.5rem' }}>
-              <span><strong>{pick(g, 'event_title')}</strong> ({g.category})</span>
-              <button type="button" className="btn btn-outline btn-sm" onClick={async () => { await apiRequest(`/api/admin/gallery/${g.id}`, { method: 'DELETE' }); refreshAll(); }}>Delete</button>
-            </div>
-          ))}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            {gallery.map((g) => (
+              <div key={g.id} className="topper-item" style={{ gap: '0.75rem', alignItems: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
+                  <img
+                    src={g.image_url}
+                    alt={pick(g, 'event_title')}
+                    style={{ width: '64px', height: '44px', objectFit: 'cover', borderRadius: '6px', flexShrink: 0, border: '1px solid var(--border)' }}
+                  />
+                  <div style={{ minWidth: 0 }}>
+                    <div><strong>{pick(g, 'event_title')}</strong></div>
+                    <span className="badge badge-info">{g.category}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={async () => {
+                    setMsg('');
+                    try {
+                      await apiRequest(`/api/admin/gallery/${g.id}`, { method: 'DELETE' });
+                      setMsg(lang === 'hi' ? 'फ़ोटो गैलरी से हटाया गया।' : 'Photo deleted from gallery.');
+                      refreshAll();
+                    } catch (err) {
+                      setMsg(err.message);
+                    }
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>

@@ -13,6 +13,7 @@ export default function UserManager({ currentUser }) {
     password: '',
     role: 'TEACHER',
     subject: '',
+    qualification: '',
     is_epatrika_editor: false,
   });
   const [editingUser, setEditingUser] = useState(null);
@@ -22,6 +23,7 @@ export default function UserManager({ currentUser }) {
     phone: '',
     password: '',
     subject: '',
+    qualification: '',
     is_epatrika_editor: false,
   });
   const [msg, setMsg] = useState('');
@@ -44,7 +46,7 @@ export default function UserManager({ currentUser }) {
         method: 'POST',
         body: JSON.stringify(form),
       });
-      setForm({ name: '', email: '', phone: '', password: '', role: 'TEACHER', subject: '', is_epatrika_editor: false });
+      setForm({ name: '', email: '', phone: '', password: '', role: 'TEACHER', subject: '', qualification: '', is_epatrika_editor: false });
       setMsg(lang === 'hi' ? 'नया उपयोगकर्ता जोड़ा गया।' : 'User created successfully.');
       loadUsers();
     } catch (err) {
@@ -61,6 +63,7 @@ export default function UserManager({ currentUser }) {
       phone: u.phone || '',
       password: '',
       subject: u.subject || '',
+      qualification: u.qualification || '',
       is_epatrika_editor: Boolean(u.is_epatrika_editor),
     });
   };
@@ -74,6 +77,7 @@ export default function UserManager({ currentUser }) {
         email: editForm.email,
         phone: editForm.phone,
         subject: editForm.subject,
+        qualification: editForm.qualification,
         is_epatrika_editor: editForm.is_epatrika_editor,
       };
       if (editForm.password.trim()) {
@@ -84,7 +88,7 @@ export default function UserManager({ currentUser }) {
         body: JSON.stringify(payload),
       });
       setEditingUser(null);
-      setMsg(lang === 'hi' ? 'उपयोगकर्ता विवरण / पासवर्ड अपडेट हो गया।' : 'User email/password updated successfully.');
+      setMsg(lang === 'hi' ? 'उपयोगकर्ता विवरण अपडेट हो गया।' : 'User details updated successfully.');
       loadUsers();
     } catch (err) {
       setMsg(err.message);
@@ -165,6 +169,10 @@ export default function UserManager({ currentUser }) {
               <input className="form-control" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} />
             </div>
             <div className="form-group">
+              <label className="form-label">Qualification (योग्यता)</label>
+              <input className="form-control" placeholder="e.g. M.Sc., B.Ed." value={form.qualification} onChange={(e) => setForm({ ...form, qualification: e.target.value })} />
+            </div>
+            <div className="form-group">
               <label className="form-label">E-Patrika Editor?</label>
               <select className="form-control" value={String(form.is_epatrika_editor)} onChange={(e) => setForm({ ...form, is_epatrika_editor: e.target.value === 'true' })}>
                 <option value="false">No</option>
@@ -214,12 +222,16 @@ export default function UserManager({ currentUser }) {
                   <input className="form-control" value={editForm.subject} onChange={(e) => setEditForm({ ...editForm, subject: e.target.value })} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">E-Patrika Editor?</label>
-                  <select className="form-control" value={String(editForm.is_epatrika_editor)} onChange={(e) => setEditForm({ ...editForm, is_epatrika_editor: e.target.value === 'true' })}>
-                    <option value="false">No</option>
-                    <option value="true">Yes</option>
-                  </select>
+                  <label className="form-label">Qualification (योग्यता)</label>
+                  <input className="form-control" placeholder="e.g. Ph.D., M.A., B.Ed." value={editForm.qualification} onChange={(e) => setEditForm({ ...editForm, qualification: e.target.value })} />
                 </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">E-Patrika Editor?</label>
+                <select className="form-control" value={String(editForm.is_epatrika_editor)} onChange={(e) => setEditForm({ ...editForm, is_epatrika_editor: e.target.value === 'true' })}>
+                  <option value="false">No</option>
+                  <option value="true">Yes</option>
+                </select>
               </div>
               <div style={{ display: 'flex', gap: '0.6rem' }}>
                 <button type="submit" className="btn btn-primary">Save Changes</button>
@@ -240,6 +252,7 @@ export default function UserManager({ currentUser }) {
                 <th>Mobile</th>
                 <th>Role</th>
                 <th>Subject</th>
+                <th>Qualification</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -265,6 +278,7 @@ export default function UserManager({ currentUser }) {
                     </select>
                   </td>
                   <td>{u.subject || '—'}</td>
+                  <td>{u.qualification || <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>Default</span>}</td>
                   <td>
                     <span className={`badge ${u.active ? 'badge-success' : 'badge-urgent'}`}>
                       {u.active ? 'ACTIVE' : 'INACTIVE'}
@@ -272,7 +286,7 @@ export default function UserManager({ currentUser }) {
                   </td>
                   <td style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                     <button type="button" className="btn btn-outline btn-sm" onClick={() => openEdit(u)}>
-                      Edit Email / Password
+                      Edit Details
                     </button>
                     {u.id !== currentUser.id && (
                       <>

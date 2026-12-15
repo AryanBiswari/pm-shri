@@ -37,8 +37,8 @@ router.get('/home', async (_req, res) => {
       pool.query(
         `SELECT id, event_title_en, event_title_hi, category, image_url, created_at
          FROM gallery
-         ORDER BY created_at DESC
-         LIMIT 8`
+         WHERE image_url NOT LIKE '/assets/gallery-%'
+         ORDER BY created_at DESC, id DESC`
       ),
     ]);
 
@@ -311,7 +311,7 @@ router.get('/sqaf-public', async (req, res) => {
 router.get('/staff-academics', async (_req, res) => {
   try {
     const { rows: staff } = await pool.query(
-      `SELECT id, name, role, subject
+      `SELECT id, name, role, subject, qualification
        FROM users
        WHERE active = true AND role <> 'ADMIN'
        ORDER BY
