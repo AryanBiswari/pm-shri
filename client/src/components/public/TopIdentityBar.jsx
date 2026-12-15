@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { getStoredUser } from '../../utils/api';
 
@@ -15,7 +15,18 @@ const NAV_TABS = [
 export default function TopIdentityBar({ activeTab, onSelectTab }) {
   const { lang, toggleLanguage, fontScale, setFontScale, theme, toggleTheme, t } = useLanguage();
   const [copied, setCopied] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const navigate = useNavigate();
   const currentUser = getStoredUser();
+
+  const handleNavClick = (tabKey) => {
+    setMenuOpen(false);
+    if (onSelectTab) {
+      onSelectTab(tabKey);
+    } else {
+      navigate(`/#${tabKey}`);
+    }
+  };
 
   const handleCopyUdise = async () => {
     try {
@@ -97,33 +108,58 @@ export default function TopIdentityBar({ activeTab, onSelectTab }) {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <Link to={currentUser ? '/dashboard' : '/login'} className="btn btn-primary btn-sm">
+          <div className="identity-actions">
+            <Link to={currentUser ? '/dashboard' : '/login'} className="btn btn-primary btn-sm desktop-login-btn">
               {currentUser ? t('adminHub') : t('staffLogin')}
             </Link>
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((prev) => !prev)}
+            >
+              {menuOpen ? (
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              ) : (
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <line x1="3" y1="12" x2="21" y2="12" />
+                  <line x1="3" y1="18" x2="21" y2="18" />
+                </svg>
+              )}
+            </button>
           </div>
         </div>
       </header>
 
-      {onSelectTab && (
-        <nav className="main-nav-bar" aria-label="Main website navigation">
-          <div className="container main-nav-list" role="tablist">
-            {NAV_TABS.map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === tab.key}
-                className={`main-nav-tab ${activeTab === tab.key ? 'active' : ''}`}
-                onClick={() => onSelectTab(tab.key)}
-              >
-                <span aria-hidden="true" style={{ marginRight: '0.35rem' }}>{tab.icon}</span>
-                {lang === 'hi' ? tab.hi : tab.en}
-              </button>
-            ))}
-          </div>
-        </nav>
-      )}
+      <nav className={`main-nav-bar ${menuOpen ? 'open' : ''}`} aria-label="Main website navigation">
+        <div className="container main-nav-list" role="tablist">
+          {NAV_TABS.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.key}
+              className={`main-nav-tab ${activeTab === tab.key ? 'active' : ''}`}
+              onClick={() => handleNavClick(tab.key)}
+            >
+              <span aria-hidden="true" style={{ marginRight: '0.35rem' }}>{tab.icon}</span>
+              {lang === 'hi' ? tab.hi : tab.en}
+            </button>
+          ))}
+          <Link
+            to={currentUser ? '/dashboard' : '/login'}
+            className="btn btn-primary btn-sm mobile-login-link"
+            onClick={() => setMenuOpen(false)}
+          >
+            {currentUser ? t('adminHub') : t('staffLogin')}
+          </Link>
+        </div>
+      </nav>
     </>
   );
 }

@@ -19,6 +19,7 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const user = getStoredUser();
   const [activeTab, setActiveTab] = useState('overview');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   if (!user) {
     return <Navigate to="/login" replace />;
@@ -50,18 +51,40 @@ export default function DashboardPage() {
   return (
     <div className="admin-shell">
       <header className="admin-topbar">
-        <div>
-          <strong>
-            {lang === 'hi'
-              ? 'पीएम श्री कन्या उ.मा.वि. डबरा — प्रशासन केंद्र'
-              : 'PM SHRI GGHS Dabra — Admin Hub'}
-          </strong>
-          <div style={{ fontSize: '0.82rem', opacity: 0.9 }}>
-            {user.name} • {user.role}
+        <div className="admin-topbar-brand">
+          <button
+            type="button"
+            className="admin-hamburger-btn"
+            aria-label={mobileNavOpen ? 'Close dashboard menu' : 'Open dashboard menu'}
+            aria-expanded={mobileNavOpen}
+            onClick={() => setMobileNavOpen((prev) => !prev)}
+          >
+            {mobileNavOpen ? (
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            ) : (
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            )}
+          </button>
+          <div>
+            <strong>
+              {lang === 'hi'
+                ? 'पीएम श्री कन्या उ.मा.वि. डबरा — प्रशासन केंद्र'
+                : 'PM SHRI GGHS Dabra — Admin Hub'}
+            </strong>
+            <div style={{ fontSize: '0.82rem', opacity: 0.9 }}>
+              {user.name} • {user.role}
+            </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div className="admin-topbar-actions">
           <button type="button" className="util-btn active" onClick={toggleLanguage}>
             {lang === 'hi' ? 'English' : 'हिंदी'}
           </button>
@@ -78,18 +101,43 @@ export default function DashboardPage() {
       </header>
 
       <div className="admin-body">
-        <aside className="admin-sidebar" aria-label="Admin navigation">
+        {mobileNavOpen && (
+          <div
+            className="admin-drawer-backdrop"
+            aria-hidden="true"
+            onClick={() => setMobileNavOpen(false)}
+          />
+        )}
+        <aside className={`admin-sidebar ${mobileNavOpen ? 'open' : ''}`} aria-label="Admin navigation">
           {navItems.map((item) => (
             <button
               key={item.key}
               type="button"
               className={`nav-item-btn ${activeTab === item.key ? 'active' : ''}`}
-              onClick={() => setActiveTab(item.key)}
+              onClick={() => {
+                setActiveTab(item.key);
+                setMobileNavOpen(false);
+              }}
             >
               <span aria-hidden="true">{item.icon}</span>
               <span>{lang === 'hi' ? item.labelHi : item.labelEn}</span>
             </button>
           ))}
+
+          <div className="admin-mobile-actions">
+            <button type="button" className="btn btn-outline btn-sm" onClick={toggleLanguage}>
+              {lang === 'hi' ? 'English' : 'हिंदी'}
+            </button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={toggleTheme}>
+              {theme === 'light' ? 'Dark Mode' : 'Light Mode'}
+            </button>
+            <Link to="/" className="btn btn-outline btn-sm" onClick={() => setMobileNavOpen(false)}>
+              {lang === 'hi' ? 'मुख्य पृष्ठ' : 'Public Site'}
+            </Link>
+            <button type="button" className="btn btn-primary btn-sm" onClick={handleLogout}>
+              {lang === 'hi' ? 'लॉगआउट' : 'Sign Out'}
+            </button>
+          </div>
         </aside>
 
         <main className="admin-content">

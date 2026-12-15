@@ -8,6 +8,9 @@
 }
 
 .admin-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 95;
   background: var(--primary);
   color: #ffffff;
   padding: 0.7rem 1rem;
@@ -18,19 +21,80 @@
   gap: 0.75rem;
 }
 
+.admin-topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.admin-hamburger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.admin-hamburger-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.admin-topbar-actions {
+  display: none;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
 .admin-body {
   display: flex;
   flex: 1;
   flex-direction: column;
+  position: relative;
+}
+
+.admin-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 98;
 }
 
 .admin-sidebar {
+  display: none;
+  flex-direction: column;
+  gap: 0.4rem;
   background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  padding: 0.75rem;
+  border-right: 1px solid var(--border);
+  padding: 1rem 0.75rem;
+  overflow-y: auto;
+}
+
+.admin-sidebar.open {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(290px, 82vw);
+  z-index: 99;
+  box-shadow: var(--shadow-lg, 0 12px 32px rgba(0, 0, 0, 0.22));
+}
+
+.admin-mobile-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
 }
 
 .nav-item-btn {
@@ -83,11 +147,24 @@
 }
 
 @media (min-width: 900px) {
+  .admin-hamburger-btn,
+  .admin-drawer-backdrop,
+  .admin-mobile-actions {
+    display: none;
+  }
+
+  .admin-topbar-actions {
+    display: flex;
+  }
+
   .admin-body {
     flex-direction: row;
   }
 
-  .admin-sidebar {
+  .admin-sidebar,
+  .admin-sidebar.open {
+    display: flex;
+    position: static;
     width: 260px;
     flex-shrink: 0;
     flex-direction: column;
@@ -95,6 +172,7 @@
     border-bottom: none;
     border-right: 1px solid var(--border);
     padding: 1rem 0.75rem;
+    box-shadow: none;
   }
 
   .admin-content {
