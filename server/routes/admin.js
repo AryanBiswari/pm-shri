@@ -10,6 +10,7 @@ const {
   requireStaff,
   requireEpatrikaEditor,
   requireIctAccess,
+  requireStaffEditor,
 } = require('../middleware/auth');
 const { handleSingleFile } = require('../middleware/upload');
 
@@ -22,7 +23,7 @@ router.use(verifyToken, requireStaff);
 router.get('/users', requireAdmin, async (_req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT id, name, email, phone, role, subject, qualification, is_epatrika_editor, active, created_at
+      `SELECT id, name, email, phone, role, subject, qualification, is_epatrika_editor, is_staff_editor, active, created_at
        FROM users
        ORDER BY id ASC`
     );
@@ -34,8 +35,8 @@ router.get('/users', requireAdmin, async (_req, res) => {
 
 router.post('/users', requireAdmin, async (req, res) => {
   try {
-    const { name, email, phone, password, role, subject, qualification, is_epatrika_editor } = req.body || {};
-    const allowedRoles = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER'];
+    const { name, email, phone, password, role, subject, qualification, is_epatrika_editor, is_staff_editor } = req.body || {};
+    const allowedRoles = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER', 'COMPUTER_OPERATOR'];
 
     if (!name || !email || !password || !role) {
       return res.status(400).json({ error: 'Name, email, password, and role are required.' });
@@ -46,9 +47,9 @@ router.post('/users', requireAdmin, async (req, res) => {
 
     const passwordHash = await bcrypt.hash(password, 10);
     const { rows } = await pool.query(
-      `INSERT INTO users (name, email, phone, password_hash, role, subject, qualification, is_epatrika_editor, active)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true)
-       RETURNING id, name, email, phone, role, subject, qualification, is_epatrika_editor, active, created_at`,
+      `INSERT INTO users (name, email, phone, password_hash, role, subject, qualification, is_epatrika_editor, is_staff_editor, active)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true)
+       RETURNING id, name, email, phone, role, subject, qualification, is_epatrika_editor, is_staff_editor, active, created_at`,
       [
         name.trim(),
         email.trim().toLowerCase(),
@@ -58,6 +59,7 @@ router.post('/users', requireAdmin, async (req, res) => {
         subject || '',
         (qualification || '').trim(),
         Boolean(is_epatrika_editor),
+        Boolean(is_staff_editor),
       ]
     );
     return res.status(201).json({ user: rows[0] });
@@ -72,8 +74,8 @@ router.post('/users', requireAdmin, async (req, res) => {
 
 router.patch('/users/:id', requireAdmin, async (req, res) => {
   try {
-    const { name, email, phone, role, subject, qualification, is_epatrika_editor, active, password } = req.body || {};
-    const allowedRoles = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER'];
+    const { name, email, phone, role, subject, qualification, is_epatrika_editor, is_staff_editor, active, password } = req.body || {};
+    const allowedRoles = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER', 'COMPUTER_OPERATOR'];
 
     if (role && !allowedRoles.includes(role.toUpperCase())) {
       return res.status(400).json({ error: 'Invalid role.' });
@@ -90,10 +92,11 @@ router.patch('/users/:id', requireAdmin, async (req, res) => {
            subject = COALESCE($5, subject),
            qualification = COALESCE($6, qualification),
            is_epatrika_editor = COALESCE($7, is_epatrika_editor),
-           active = COALESCE($8, active),
-           password_hash = COALESCE($9, password_hash)
-       WHERE id = $10
-       RETURNING id, name, email, phone, role, subject, qualification, is_epatrika_editor, active, created_at`,
+           is_staff_editor = COALESCE($8, is_staff_editor),
+           active = COALESCE($9, active),
+           password_hash = COALESCE($10, password_hash)
+       WHERE id = $11
+       RETURNING id, name, email, phone, role, subject, qualification, is_epatrika_editor, is_staff_editor, active, created_at`,
       [
         name ? name.trim() : null,
         cleanEmail,
@@ -102,6 +105,7 @@ router.patch('/users/:id', requireAdmin, async (req, res) => {
         subject,
         qualification !== undefined ? qualification.trim() : null,
         is_epatrika_editor,
+        is_staff_editor,
         active,
         passwordHash,
         req.params.id,
@@ -128,6 +132,116 @@ router.delete('/users/:id', requireAdmin, async (req, res) => {
     return res.json({ deleted: true });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to delete user.' });
+  }
+});
+
+// 0b. Delegated Faculty & Staff Directory Management (Admin or delegated faculty)
+const STAFF_DIRECTORY_ROLES = ['PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER', 'COMPUTER_OPERATOR'];
+
+router.get('/staff-directory', requireStaffEditor, async (_req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, name, email, phone, role, subject, qualification, active
+       FROM users
+       WHERE role <> 'ADMIN'
+       ORDER BY
+         CASE role
+           WHEN 'PRINCIPAL' THEN 1
+           WHEN 'VICE_PRINCIPAL' THEN 2
+           WHEN 'TEACHER' THEN 3
+           WHEN 'COMPUTER_OPERATOR' THEN 4
+           ELSE 5
+         END,
+         name ASC`
+    );
+    return res.json({ staff: rows });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to load staff directory.' });
+  }
+});
+
+router.post('/staff-directory', requireStaffEditor, async (req, res) => {
+  try {
+    const { name, email, phone, password, role, subject, qualification } = req.body || {};
+    if (!name || !email || !password || !role) {
+      return res.status(400).json({ error: 'Name, email, password, and role are required.' });
+    }
+    const normalizedRole = role.toUpperCase();
+    if (!STAFF_DIRECTORY_ROLES.includes(normalizedRole)) {
+      return res.status(400).json({ error: 'Invalid staff role.' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const { rows } = await pool.query(
+      `INSERT INTO users (name, email, phone, password_hash, role, subject, qualification, active)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, true)
+       RETURNING id, name, email, phone, role, subject, qualification, active`,
+      [
+        name.trim(),
+        email.trim().toLowerCase(),
+        (phone || '').trim(),
+        passwordHash,
+        normalizedRole,
+        (subject || '').trim(),
+        (qualification || '').trim(),
+      ]
+    );
+    return res.status(201).json({ member: rows[0] });
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'A staff member with this email already exists.' });
+    }
+    console.error('Create staff directory member error:', err);
+    return res.status(500).json({ error: 'Failed to add staff member.' });
+  }
+});
+
+router.patch('/staff-directory/:id', requireStaffEditor, async (req, res) => {
+  try {
+    const { name, phone, role, subject, qualification, active } = req.body || {};
+    const normalizedRole = role ? role.toUpperCase() : null;
+    if (normalizedRole && !STAFF_DIRECTORY_ROLES.includes(normalizedRole)) {
+      return res.status(400).json({ error: 'Invalid staff role.' });
+    }
+
+    const { rows } = await pool.query(
+      `UPDATE users
+       SET name = COALESCE($1, name),
+           phone = COALESCE($2, phone),
+           role = COALESCE($3, role),
+           subject = COALESCE($4, subject),
+           qualification = COALESCE($5, qualification),
+           active = COALESCE($6, active)
+       WHERE id = $7 AND role <> 'ADMIN'
+       RETURNING id, name, email, phone, role, subject, qualification, active`,
+      [
+        name ? name.trim() : null,
+        phone !== undefined ? phone.trim() : null,
+        normalizedRole,
+        subject !== undefined ? subject.trim() : null,
+        qualification !== undefined ? qualification.trim() : null,
+        active,
+        req.params.id,
+      ]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'Staff member not found.' });
+    return res.json({ member: rows[0] });
+  } catch (err) {
+    console.error('Update staff directory member error:', err);
+    return res.status(500).json({ error: 'Failed to update staff member.' });
+  }
+});
+
+router.delete('/staff-directory/:id', requireStaffEditor, async (req, res) => {
+  try {
+    if (Number(req.params.id) === Number(req.user.id)) {
+      return res.status(400).json({ error: 'You cannot delete your own account.' });
+    }
+    const { rowCount } = await pool.query("DELETE FROM users WHERE id = $1 AND role <> 'ADMIN'", [req.params.id]);
+    if (rowCount === 0) return res.status(404).json({ error: 'Staff member not found.' });
+    return res.json({ deleted: true });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to delete staff member.' });
   }
 });
 

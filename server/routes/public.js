@@ -318,7 +318,9 @@ router.get('/staff-academics', async (_req, res) => {
          CASE role
            WHEN 'PRINCIPAL' THEN 1
            WHEN 'VICE_PRINCIPAL' THEN 2
-           ELSE 3
+           WHEN 'TEACHER' THEN 3
+           WHEN 'COMPUTER_OPERATOR' THEN 4
+           ELSE 5
          END,
          name ASC`
     );

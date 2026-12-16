@@ -6,6 +6,7 @@ const QUALIFICATION_MAP = {
   PRINCIPAL: 'Ph.D., M.A., B.Ed. (Principal)',
   VICE_PRINCIPAL: 'M.Sc., B.Ed. (Vice Principal)',
   TEACHER: 'M.Sc. / M.A., B.Ed. (Madhyamik / Uchcha Madhyamik Shikshak)',
+  COMPUTER_OPERATOR: 'BCA / PGDCA / B.Sc. (IT) (Computer Operator)',
 };
 
 export default function AcademicsStaffTab({ toppers = [] }) {

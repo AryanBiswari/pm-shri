@@ -15,6 +15,7 @@ export default function UserManager({ currentUser }) {
     subject: '',
     qualification: '',
     is_epatrika_editor: false,
+    is_staff_editor: false,
   });
   const [editingUser, setEditingUser] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -25,6 +26,7 @@ export default function UserManager({ currentUser }) {
     subject: '',
     qualification: '',
     is_epatrika_editor: false,
+    is_staff_editor: false,
   });
   const [msg, setMsg] = useState('');
 
@@ -46,7 +48,7 @@ export default function UserManager({ currentUser }) {
         method: 'POST',
         body: JSON.stringify(form),
       });
-      setForm({ name: '', email: '', phone: '', password: '', role: 'TEACHER', subject: '', qualification: '', is_epatrika_editor: false });
+      setForm({ name: '', email: '', phone: '', password: '', role: 'TEACHER', subject: '', qualification: '', is_epatrika_editor: false, is_staff_editor: false });
       setMsg(lang === 'hi' ? 'नया उपयोगकर्ता जोड़ा गया।' : 'User created successfully.');
       loadUsers();
     } catch (err) {
@@ -65,6 +67,7 @@ export default function UserManager({ currentUser }) {
       subject: u.subject || '',
       qualification: u.qualification || '',
       is_epatrika_editor: Boolean(u.is_epatrika_editor),
+      is_staff_editor: Boolean(u.is_staff_editor),
     });
   };
 
@@ -79,6 +82,7 @@ export default function UserManager({ currentUser }) {
         subject: editForm.subject,
         qualification: editForm.qualification,
         is_epatrika_editor: editForm.is_epatrika_editor,
+        is_staff_editor: editForm.is_staff_editor,
       };
       if (editForm.password.trim()) {
         payload.password = editForm.password.trim();
@@ -107,6 +111,14 @@ export default function UserManager({ currentUser }) {
     await apiRequest(`/api/admin/users/${u.id}`, {
       method: 'PATCH',
       body: JSON.stringify({ role }),
+    });
+    loadUsers();
+  };
+
+  const handleToggleStaffEditor = async (u) => {
+    await apiRequest(`/api/admin/users/${u.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ is_staff_editor: !u.is_staff_editor }),
     });
     loadUsers();
   };
@@ -158,6 +170,7 @@ export default function UserManager({ currentUser }) {
                 <option value="PRINCIPAL">PRINCIPAL</option>
                 <option value="VICE_PRINCIPAL">VICE_PRINCIPAL</option>
                 <option value="TEACHER">TEACHER</option>
+                <option value="COMPUTER_OPERATOR">COMPUTER_OPERATOR</option>
               </select>
             </div>
             <div className="form-group">
@@ -175,6 +188,13 @@ export default function UserManager({ currentUser }) {
             <div className="form-group">
               <label className="form-label">E-Patrika Editor?</label>
               <select className="form-control" value={String(form.is_epatrika_editor)} onChange={(e) => setForm({ ...form, is_epatrika_editor: e.target.value === 'true' })}>
+                <option value="false">No</option>
+                <option value="true">Yes</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Staff Directory Editor?</label>
+              <select className="form-control" value={String(form.is_staff_editor)} onChange={(e) => setForm({ ...form, is_staff_editor: e.target.value === 'true' })}>
                 <option value="false">No</option>
                 <option value="true">Yes</option>
               </select>
@@ -226,12 +246,21 @@ export default function UserManager({ currentUser }) {
                   <input className="form-control" placeholder="e.g. Ph.D., M.A., B.Ed." value={editForm.qualification} onChange={(e) => setEditForm({ ...editForm, qualification: e.target.value })} />
                 </div>
               </div>
-              <div className="form-group">
-                <label className="form-label">E-Patrika Editor?</label>
-                <select className="form-control" value={String(editForm.is_epatrika_editor)} onChange={(e) => setEditForm({ ...editForm, is_epatrika_editor: e.target.value === 'true' })}>
-                  <option value="false">No</option>
-                  <option value="true">Yes</option>
-                </select>
+              <div className="grid grid-2">
+                <div className="form-group">
+                  <label className="form-label">E-Patrika Editor?</label>
+                  <select className="form-control" value={String(editForm.is_epatrika_editor)} onChange={(e) => setEditForm({ ...editForm, is_epatrika_editor: e.target.value === 'true' })}>
+                    <option value="false">No</option>
+                    <option value="true">Yes</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Staff Directory Editor?</label>
+                  <select className="form-control" value={String(editForm.is_staff_editor)} onChange={(e) => setEditForm({ ...editForm, is_staff_editor: e.target.value === 'true' })}>
+                    <option value="false">No</option>
+                    <option value="true">Yes</option>
+                  </select>
+                </div>
               </div>
               <div style={{ display: 'flex', gap: '0.6rem' }}>
                 <button type="submit" className="btn btn-primary">Save Changes</button>
@@ -253,6 +282,7 @@ export default function UserManager({ currentUser }) {
                 <th>Role</th>
                 <th>Subject</th>
                 <th>Qualification</th>
+                <th>Staff Directory</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -275,10 +305,25 @@ export default function UserManager({ currentUser }) {
                       <option value="PRINCIPAL">PRINCIPAL</option>
                       <option value="VICE_PRINCIPAL">VICE_PRINCIPAL</option>
                       <option value="TEACHER">TEACHER</option>
+                      <option value="COMPUTER_OPERATOR">COMPUTER_OPERATOR</option>
                     </select>
                   </td>
                   <td>{u.subject || '—'}</td>
                   <td>{u.qualification || <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>Default</span>}</td>
+                  <td>
+                    {u.role === 'ADMIN' ? (
+                      <span className="badge badge-info">Always</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${u.is_staff_editor ? 'btn-primary' : 'btn-outline'}`}
+                        onClick={() => handleToggleStaffEditor(u)}
+                        title={u.is_staff_editor ? 'Click to revoke Staff Directory edit right' : 'Click to grant Staff Directory edit right'}
+                      >
+                        {u.is_staff_editor ? 'Allowed ✓' : 'Grant Right'}
+                      </button>
+                    )}
+                  </td>
                   <td>
                     <span className={`badge ${u.active ? 'badge-success' : 'badge-urgent'}`}>
                       {u.active ? 'ACTIVE' : 'INACTIVE'}

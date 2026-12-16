@@ -15,7 +15,7 @@ router.post('/login', async (req, res) => {
     }
 
     const { rows } = await pool.query(
-      'SELECT id, name, email, password_hash, role, subject, is_epatrika_editor, active FROM users WHERE LOWER(email) = LOWER($1)',
+      'SELECT id, name, email, password_hash, role, subject, is_epatrika_editor, is_staff_editor, active FROM users WHERE LOWER(email) = LOWER($1)',
       [email.trim()]
     );
 
@@ -44,6 +44,7 @@ router.post('/login', async (req, res) => {
         role: user.role,
         subject: user.subject,
         is_epatrika_editor: user.is_epatrika_editor,
+        is_staff_editor: user.is_staff_editor,
       },
     });
   } catch (err) {

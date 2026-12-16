@@ -11,6 +11,7 @@ import EpatrikaModeration from '../components/admin/EpatrikaModeration';
 import ContentManager from '../components/admin/ContentManager';
 import GrievanceInbox from '../components/admin/GrievanceInbox';
 import UserManager from '../components/admin/UserManager';
+import StaffDirectoryManager from '../components/admin/StaffDirectoryManager';
 import MyTimetablePanel from '../components/admin/MyTimetablePanel';
 import TimetableManager from '../components/admin/TimetableManager';
 
@@ -28,11 +29,13 @@ export default function DashboardPage() {
   const isAdmin = user.role === 'ADMIN';
   const isPrincipalOrVP = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role);
   const canModerateEpatrika = isPrincipalOrVP || user.is_epatrika_editor;
-  const canAccessIct = isPrincipalOrVP || /ict|computer/i.test(user.subject || '');
+  const canEditStaff = isAdmin || Boolean(user.is_staff_editor);
+  const canAccessIct = isPrincipalOrVP || user.role === 'COMPUTER_OPERATOR' || /ict|computer/i.test(user.subject || '');
 
   const navItems = [
     { key: 'overview', icon: '📊', labelEn: 'Overview', labelHi: 'अवलोकन', visible: true },
     { key: 'users', icon: '👥', labelEn: 'User Management', labelHi: 'उपयोगकर्ता प्रबंधन', visible: isAdmin },
+    { key: 'staff-directory', icon: '👨‍🏫', labelEn: 'Staff Directory', labelHi: 'स्टाफ़ सूची प्रबंधन', visible: canEditStaff },
     { key: 'proxy', icon: '🔄', labelEn: 'Smart Proxy Manager', labelHi: 'स्मार्ट प्रॉक्सी', visible: isPrincipalOrVP },
     { key: 'timetable-manager', icon: '📅', labelEn: 'Timetable Manager', labelHi: 'समय-सारणी प्रबंधन', visible: isPrincipalOrVP },
     { key: 'my-schedule', icon: '🗓️', labelEn: 'My Timetable & Proxies', labelHi: 'मेरी समय-सारणी व प्रॉक्सी', visible: !isPrincipalOrVP },
@@ -143,6 +146,7 @@ export default function DashboardPage() {
         <main className="admin-content">
           {activeTab === 'overview' && <OverviewPanel user={user} onNavigate={setActiveTab} />}
           {activeTab === 'users' && isAdmin && <UserManager currentUser={user} />}
+          {activeTab === 'staff-directory' && canEditStaff && <StaffDirectoryManager currentUser={user} />}
           {activeTab === 'proxy' && isPrincipalOrVP && <ProxyManager />}
           {activeTab === 'timetable-manager' && isPrincipalOrVP && <TimetableManager />}
           {activeTab === 'my-schedule' && !isPrincipalOrVP && <MyTimetablePanel user={user} />}
