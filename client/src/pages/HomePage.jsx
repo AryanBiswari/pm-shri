@@ -12,6 +12,7 @@ import GalleryAndFooter from '../components/public/GalleryAndFooter';
 import AboutUsTab from '../components/public/AboutUsTab';
 import AcademicsStaffTab from '../components/public/AcademicsStaffTab';
 import ContactUsTab from '../components/public/ContactUsTab';
+import SchoolChatbot from '../components/public/SchoolChatbot';
 
 const VALID_TABS = new Set(['home', 'about', 'academics', 'infrastructure', 'notices', 'contact']);
 
@@ -89,6 +90,11 @@ export default function HomePage() {
           <GalleryAndFooter gallery={data.gallery} showAlbum={false} showFacultyWall={false} />
         )}
       </main>
+      <SchoolChatbot
+        notices={data.notices}
+        toppers={data.toppers}
+        onNavigateTab={handleSelectTab}
+      />
     </div>
   );
 }
