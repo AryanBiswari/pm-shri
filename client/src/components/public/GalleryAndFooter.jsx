@@ -12,12 +12,13 @@ const ALBUM_TABS = [
   { key: 'WELFARE', en: 'Campus & Welfare', hi: 'परिसर व योजनाएं' },
 ];
 
-export default function GalleryAndFooter({ gallery = [], showAlbum = true, showFacultyWall = true }) {
+export default function GalleryAndFooter({ gallery = [], showAlbum = true, showFacultyWall = true, asPageHeading = false }) {
   const { lang, t, pick } = useLanguage();
   const [lightboxItem, setLightboxItem] = useState(null);
   const [showSqafModal, setShowSqafModal] = useState(false);
   const [sqafDocs, setSqafDocs] = useState([]);
   const [albumFilter, setAlbumFilter] = useState('ALL');
+  const AlbumHeadingTag = asPageHeading ? 'h1' : 'h2';
 
   useEffect(() => {
     if (!lightboxItem && !showSqafModal) return undefined;
@@ -110,9 +111,9 @@ export default function GalleryAndFooter({ gallery = [], showAlbum = true, showF
           }}
         >
           <div>
-            <h2 className="section-title">
+            <AlbumHeadingTag className="section-title">
               {lang === 'hi' ? 'विद्यालय फोटो एल्बम एवं अनिवार्य प्रकटीकरण' : 'School Photo Album & Mandatory Disclosure'}
-            </h2>
+            </AlbumHeadingTag>
             <p className="section-subtitle" style={{ marginBottom: 0 }}>
               {t('gallerySub')}
             </p>

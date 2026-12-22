@@ -9,8 +9,9 @@ const QUALIFICATION_MAP = {
   COMPUTER_OPERATOR: 'BCA / PGDCA / B.Sc. (IT) (Computer Operator)',
 };
 
-export default function AcademicsStaffTab({ toppers = [] }) {
+export default function AcademicsStaffTab({ toppers = [], asPageHeading = true }) {
   const { lang } = useLanguage();
+  const HeadingTag = asPageHeading ? 'h1' : 'h2';
   const [staff, setStaff] = useState([]);
   const [enrolment, setEnrolment] = useState([]);
   const [ttClass, setTtClass] = useState('10th A');
@@ -38,9 +39,9 @@ export default function AcademicsStaffTab({ toppers = [] }) {
     <section className="container section">
       {/* Staff Directory & Qualifications */}
       <div className="card" style={{ marginBottom: '1.5rem' }}>
-        <h2 className="section-title">
+        <HeadingTag className="section-title">
           {lang === 'hi' ? 'शिक्षक एवं प्रशासनिक स्टाफ़ सूची' : 'Faculty & Staff Directory'}
-        </h2>
+        </HeadingTag>
         <p className="section-subtitle">
           {lang === 'hi'
             ? 'पीएम श्री शासकीय कन्या उ.मा.वि. डबरा के विषयवार योग्य शिक्षक।'

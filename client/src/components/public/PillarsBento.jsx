@@ -57,13 +57,14 @@ const PILLARS = [
   },
 ];
 
-export default function PillarsBento() {
+export default function PillarsBento({ asPageHeading = false }) {
   const { t, pick } = useLanguage();
   const [openId, setOpenId] = useState('ict');
+  const HeadingTag = asPageHeading ? 'h1' : 'h2';
 
   return (
     <section className="container section">
-      <h2 className="section-title">{t('pillarsTitle')}</h2>
+      <HeadingTag className="section-title">{t('pillarsTitle')}</HeadingTag>
       <p className="section-subtitle">{t('pillarsSub')}</p>
 
       <div className="bento-grid">

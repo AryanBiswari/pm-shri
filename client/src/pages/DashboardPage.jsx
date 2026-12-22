@@ -14,6 +14,7 @@ import UserManager from '../components/admin/UserManager';
 import StaffDirectoryManager from '../components/admin/StaffDirectoryManager';
 import MyTimetablePanel from '../components/admin/MyTimetablePanel';
 import TimetableManager from '../components/admin/TimetableManager';
+import SeoHead from '../components/common/SeoHead';
 
 export default function DashboardPage() {
   const { lang, toggleLanguage, theme, toggleTheme } = useLanguage();
@@ -53,6 +54,17 @@ export default function DashboardPage() {
 
   return (
     <div className="admin-shell">
+      <SeoHead
+        title={
+          lang === 'hi'
+            ? 'प्रशासन केंद्र | पीएम श्री कन्या उ.मा.वि. डबरा'
+            : 'Admin Hub | PM SHRI GGHS Dabra'
+        }
+        description="Internal administrative dashboard for PM SHRI Govt Girls High School, Dabra."
+        path="/dashboard"
+        lang={lang}
+        noindex
+      />
       <header className="admin-topbar">
         <div className="admin-topbar-brand">
           <button

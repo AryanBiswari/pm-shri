@@ -8,6 +8,7 @@ const { ensureSchema } = require('./db/ensureSchema');
 const authRoutes = require('./routes/auth');
 const publicRoutes = require('./routes/public');
 const adminRoutes = require('./routes/admin');
+const seoRoutes = require('./routes/seo');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -37,6 +38,9 @@ app.get('/api/health', async (_req, res) => {
     res.status(500).json({ status: 'error', database: 'disconnected', message: err.message });
   }
 });
+
+// SEO routes: /robots.txt and dynamic /sitemap.xml
+app.use('/', seoRoutes);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/public', publicRoutes);

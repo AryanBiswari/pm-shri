@@ -4,6 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { apiRequest, setAuthSession } from '../utils/api';
 import TopIdentityBar from '../components/public/TopIdentityBar';
 import PasswordInput from '../components/common/PasswordInput';
+import SeoHead from '../components/common/SeoHead';
 
 export default function LoginPage() {
   const { lang } = useLanguage();
@@ -33,12 +34,23 @@ export default function LoginPage() {
 
   return (
     <div>
+      <SeoHead
+        title={
+          lang === 'hi'
+            ? 'स्टाफ एवं प्राचार्य लॉगिन | पीएम श्री कन्या विद्यालय डबरा'
+            : 'Staff & Principal Login | PM SHRI GGHS Dabra'
+        }
+        description="Internal staff and principal login portal for PM SHRI Govt Girls High School, Dabra."
+        path="/login"
+        lang={lang}
+        noindex
+      />
       <TopIdentityBar />
       <main className="container section" style={{ maxWidth: '480px' }}>
         <div className="card">
-          <h2 className="section-title">
+          <h1 className="section-title">
             {lang === 'hi' ? 'स्टाफ एवं प्राचार्य लॉगिन' : 'Staff & Principal Login'}
-          </h2>
+          </h1>
           <p className="section-subtitle">
             {lang === 'hi'
               ? 'पीएम श्री प्रशासन पोर्टल में प्रवेश के लिए अपनी आईडी दर्ज करें।'

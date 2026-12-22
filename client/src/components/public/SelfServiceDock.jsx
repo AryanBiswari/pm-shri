@@ -2,9 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { apiRequest } from '../../utils/api';
 
-export default function SelfServiceDock() {
+export default function SelfServiceDock({ defaultTool = 'scholarship', asPageHeading = false }) {
   const { lang, t, pick } = useLanguage();
-  const [activeTool, setActiveTool] = useState('scholarship');
+  const [activeTool, setActiveTool] = useState(defaultTool);
+  const HeadingTag = asPageHeading ? 'h1' : 'h2';
+
+  useEffect(() => {
+    setActiveTool(defaultTool);
+  }, [defaultTool]);
 
   // 1. Scholarship Finder state
   const [schClass, setSchClass] = useState('12th');
@@ -74,7 +79,7 @@ export default function SelfServiceDock() {
 
   return (
     <section id="self-service-dock" className="container section">
-      <h2 className="section-title">{t('toolsTitle')}</h2>
+      <HeadingTag className="section-title">{t('toolsTitle')}</HeadingTag>
       <p className="section-subtitle">{t('toolsSub')}</p>
 
       <div className="dock-tabs" role="tablist">

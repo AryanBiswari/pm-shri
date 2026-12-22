@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { apiRequest } from '../../utils/api';
 
-export default function TalentSpotlight({ toppers = [], epatrika = [] }) {
+export default function TalentSpotlight({ toppers = [], epatrika = [], asPageHeading = false }) {
   const { lang, t, pick } = useLanguage();
+  const HeadingTag = asPageHeading ? 'h1' : 'h2';
   const [showModal, setShowModal] = useState(false);
 
   useEffect(() => {
@@ -69,7 +70,7 @@ export default function TalentSpotlight({ toppers = [], epatrika = [] }) {
 
   return (
     <section className="container section">
-      <h2 className="section-title">{t('talentTitle')}</h2>
+      <HeadingTag className="section-title">{t('talentTitle')}</HeadingTag>
       <p className="section-subtitle">{t('talentSub')}</p>
 
       <div className="grid grid-2">
@@ -122,7 +123,7 @@ export default function TalentSpotlight({ toppers = [], epatrika = [] }) {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             {epatrika.map((entry) => (
-              <div key={entry.id} className="notice-item">
+              <article key={entry.id} className="notice-item">
                 <div className="notice-meta">
                   <span className="badge badge-success">{entry.entry_type}</span>
                   <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
@@ -137,10 +138,11 @@ export default function TalentSpotlight({ toppers = [], epatrika = [] }) {
                   <img
                     src={entry.media_url}
                     alt={pick(entry, 'title')}
+                    loading="lazy"
                     style={{ marginTop: '0.5rem', borderRadius: '6px', maxHeight: '160px', objectFit: 'cover' }}
                   />
                 )}
-              </div>
+              </article>
             ))}
           </div>
         </div>

@@ -9,11 +9,12 @@ const CATEGORIES = [
   { key: 'HOLIDAY', labelKey: 'tabHoliday' },
 ];
 
-export default function PrincipalAndNotices({ notices = [] }) {
+export default function PrincipalAndNotices({ notices = [], asPageHeading = false }) {
   const { lang, t, pick } = useLanguage();
   const [expanded, setExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState('ALL');
   const [sharedNoticeId, setSharedNoticeId] = useState(null);
+  const NoticeHeadingTag = asPageHeading ? 'h1' : 'h2';
 
   const handleShareCard = async (notice) => {
     const result = await downloadNoticeWhatsAppCard(notice, lang);
@@ -88,7 +89,7 @@ export default function PrincipalAndNotices({ notices = [] }) {
 
         {/* Right: Tabbed Smart Notice Board */}
         <div className="card">
-          <h2 className="section-title">{t('noticeBoardTitle')}</h2>
+          <NoticeHeadingTag className="section-title">{t('noticeBoardTitle')}</NoticeHeadingTag>
           <p className="section-subtitle">{t('noticeBoardSub')}</p>
 
           <div className="tab-bar" role="tablist">
@@ -111,7 +112,7 @@ export default function PrincipalAndNotices({ notices = [] }) {
           ) : (
             <div className="notice-list">
               {filteredNotices.map((notice) => (
-                <div key={notice.id} className="notice-item">
+                <article key={notice.id} className="notice-item">
                   <div className="notice-meta">
                     <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
                       <span className="badge badge-info">{notice.category}</span>
@@ -167,7 +168,7 @@ export default function PrincipalAndNotices({ notices = [] }) {
                       </span>
                     )}
                   </div>
-                </div>
+                </article>
               ))}
             </div>
           )}

@@ -4,12 +4,16 @@ import { useLanguage } from '../../context/LanguageContext';
 import { getStoredUser } from '../../utils/api';
 
 const NAV_TABS = [
-  { key: 'home', icon: '🏠', en: 'Home', hi: 'होम' },
-  { key: 'about', icon: '🏛️', en: 'About Us', hi: 'हमारे बारे में' },
-  { key: 'academics', icon: '👩‍🏫', en: 'Academics & Staff', hi: 'शैक्षणिक और स्टाफ़' },
-  { key: 'infrastructure', icon: '🔬', en: 'Infrastructure & Activities', hi: 'इंफ्रास्ट्रक्चर और गतिविधियां' },
-  { key: 'notices', icon: '📢', en: 'Notice Board & Downloads', hi: 'सूचना पटल और डाउनलोड' },
-  { key: 'contact', icon: '📍', en: 'Contact Us', hi: 'संपर्क' },
+  { key: 'home', path: '/', icon: '🏠', en: 'Home', hi: 'होम' },
+  { key: 'about', path: '/about', icon: '🏛️', en: 'About Us', hi: 'हमारे बारे में' },
+  { key: 'academics', path: '/academics', icon: '👩‍🏫', en: 'Academics & Staff', hi: 'शैक्षणिक और स्टाफ़' },
+  { key: 'nep-labs', path: '/nep-labs', icon: '🔬', en: 'NEP 2020 Labs', hi: 'एनईपी 2020 लैब' },
+  { key: 'digital-magazine', path: '/digital-magazine', icon: '✍️', en: 'Digital Magazine', hi: 'ई-पत्रिका' },
+  { key: 'scholarships', path: '/scholarships', icon: '🎓', en: 'Scholarships', hi: 'छात्रवृत्ति' },
+  { key: 'notices', path: '/notices', icon: '📢', en: 'Notices', hi: 'सूचना पटल' },
+  { key: 'gallery', path: '/gallery', icon: '🖼️', en: 'Gallery', hi: 'गैलरी' },
+  { key: 'admissions', path: '/admissions', icon: '📝', en: 'Admissions', hi: 'प्रवेश' },
+  { key: 'contact', path: '/contact', icon: '📍', en: 'Contact', hi: 'संपर्क' },
 ];
 
 export default function TopIdentityBar({ activeTab, onSelectTab }) {
@@ -19,12 +23,12 @@ export default function TopIdentityBar({ activeTab, onSelectTab }) {
   const navigate = useNavigate();
   const currentUser = getStoredUser();
 
-  const handleNavClick = (tabKey) => {
+  const handleNavClick = (tab) => {
     setMenuOpen(false);
     if (onSelectTab) {
-      onSelectTab(tabKey);
+      onSelectTab(tab.key);
     } else {
-      navigate(`/#${tabKey}`);
+      navigate(tab.path);
     }
   };
 
@@ -103,7 +107,7 @@ export default function TopIdentityBar({ activeTab, onSelectTab }) {
               <text x="32" y="51" textAnchor="middle" fill="#ffffff" fontSize="8" fontWeight="700">PM SHRI</text>
             </svg>
             <div>
-              <h1 className="school-title">{t('schoolName')}</h1>
+              <p className="school-title" style={{ margin: 0 }}>{t('schoolName')}</p>
               <p className="school-meta">{t('stateName')}</p>
             </div>
           </div>
@@ -145,7 +149,7 @@ export default function TopIdentityBar({ activeTab, onSelectTab }) {
               role="tab"
               aria-selected={activeTab === tab.key}
               className={`main-nav-tab ${activeTab === tab.key ? 'active' : ''}`}
-              onClick={() => handleNavClick(tab.key)}
+              onClick={() => handleNavClick(tab)}
             >
               <span aria-hidden="true" style={{ marginRight: '0.35rem' }}>{tab.icon}</span>
               {lang === 'hi' ? tab.hi : tab.en}

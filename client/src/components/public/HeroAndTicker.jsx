@@ -49,13 +49,13 @@ export default function HeroAndTicker({ urgentNotices = [], onNavigateTab }) {
         <div className="container hero-grid">
           <div>
             <span className="hero-badge">✦ {t('heroBadge')}</span>
-            <h2 className="hero-title">{t('heroTitle')}</h2>
+            <h1 className="hero-title">{t('heroTitle')}</h1>
             <p className="hero-subtitle">{t('heroSubtitle')}</p>
             <div className="hero-actions">
               <button
                 type="button"
                 className="btn btn-hero-light"
-                onClick={() => onNavigateTab && onNavigateTab('notices')}
+                onClick={() => onNavigateTab && onNavigateTab('admissions')}
               >
                 {t('ctaSchemes')}
               </button>

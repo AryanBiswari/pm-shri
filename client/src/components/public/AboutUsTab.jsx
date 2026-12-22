@@ -24,16 +24,17 @@ const ACHIEVEMENTS = [
   },
 ];
 
-export default function AboutUsTab() {
+export default function AboutUsTab({ asPageHeading = true }) {
   const { lang, t } = useLanguage();
+  const HeadingTag = asPageHeading ? 'h1' : 'h2';
 
   return (
     <section className="container section">
       {/* Principal's Message */}
-      <div className="card" style={{ marginBottom: '1.5rem' }}>
+      <article className="card" style={{ marginBottom: '1.5rem' }}>
         <div className="grid grid-2" style={{ alignItems: 'center', gap: '1.5rem' }}>
           <div>
-            <h2 className="section-title">{t('principalDeskTitle')}</h2>
+            <HeadingTag className="section-title">{t('principalDeskTitle')}</HeadingTag>
             <div className="principal-header" style={{ marginBottom: '0.85rem' }}>
               <div className="principal-avatar" style={{ overflow: 'hidden' }}>
                 <img
@@ -58,6 +59,7 @@ export default function AboutUsTab() {
           <img
             src="/assets/featured/principal-desk.webp"
             alt={t('principalName')}
+            loading="lazy"
             style={{
               width: '100%',
               maxHeight: '280px',
@@ -67,14 +69,15 @@ export default function AboutUsTab() {
             }}
           />
         </div>
-      </div>
+      </article>
 
       {/* School History */}
-      <div className="card" style={{ marginBottom: '1.5rem' }}>
+      <article className="card" style={{ marginBottom: '1.5rem' }}>
         <div className="grid grid-2" style={{ alignItems: 'center', gap: '1.5rem' }}>
           <img
             src="/assets/featured/faculty-wall.webp"
             alt="PM SHRI GGHS Dabra Heritage Wall Est. 1962"
+            loading="lazy"
             style={{
               width: '100%',
               maxHeight: '260px',
@@ -102,7 +105,7 @@ export default function AboutUsTab() {
             </p>
           </div>
         </div>
-      </div>
+      </article>
 
       {/* PM SHRI Achievements */}
       <h2 className="section-title">

@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { apiRequest } from '../../utils/api';
 import { useLanguage } from '../../context/LanguageContext';
 
-export default function ContactUsTab() {
+export default function ContactUsTab({ asPageHeading = true }) {
   const { lang, t } = useLanguage();
+  const HeadingTag = asPageHeading ? 'h1' : 'h2';
   const [grievCat, setGrievCat] = useState('SAFETY');
   const [grievMsg, setGrievMsg] = useState('');
   const [grievStatus, setGrievStatus] = useState('');
@@ -32,9 +33,9 @@ export default function ContactUsTab() {
       <div className="grid grid-2" style={{ marginBottom: '1.5rem' }}>
         {/* Official Contact Details */}
         <div className="card">
-          <h2 className="section-title">
+          <HeadingTag className="section-title">
             {lang === 'hi' ? 'विद्यालय संपर्क एवं पता' : 'School Address & Official Contact'}
-          </h2>
+          </HeadingTag>
           <p style={{ marginBottom: '0.6rem' }}>
             <strong>{t('schoolName')}</strong>
           </p>
