@@ -10,8 +10,13 @@ export default function StatsStrip({ stats = [] }) {
   return (
     <section className="container stats-strip" aria-label="School key statistics">
       <div className="grid grid-4">
-        {stats.map((stat) => (
-          <Tilt3D key={stat.id} className="stat-card" maxTilt={6} scale={1.02}>
+        {stats.map((stat, idx) => (
+          <Tilt3D
+            key={stat.id}
+            className={`stat-card reveal stagger-${Math.min(idx + 1, 6)}`}
+            maxTilt={6}
+            scale={1.02}
+          >
             <div>
               <span className="stat-value">{stat.value}</span>
               {stat.unit && <span className="stat-unit">{stat.unit}</span>}

@@ -51,6 +51,9 @@
 
   /* Motion */
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --shadow-glow: 0 10px 30px rgba(123, 30, 43, 0.24), 0 0 0 1px rgba(217, 119, 6, 0.14);
+  --shadow-gold: 0 8px 24px rgba(217, 119, 6, 0.25);
 
   /* Typography */
   --font-display: 'Plus Jakarta Sans', 'Noto Sans Devanagari', 'Inter', system-ui, sans-serif;

@@ -33,7 +33,6 @@ const TAB_TO_PATH = {
   'nep-labs': '/nep-labs',
   'digital-magazine': '/digital-magazine',
   scholarships: '/scholarships',
-  notices: '/notices',
   gallery: '/gallery',
   admissions: '/admissions',
   contact: '/contact',
@@ -65,6 +64,35 @@ export default function HomePage({ pageKey = 'home' }) {
       .then((res) => setData(res))
       .catch((err) => setError(err.message));
   }, []);
+
+  // Scroll-reveal observer for smooth entrance animations
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const targets = document.querySelectorAll('.reveal, .reveal-scale');
+    if (!targets.length) return undefined;
+
+    if (prefersReduced || typeof IntersectionObserver === 'undefined') {
+      targets.forEach((el) => el.classList.add('is-visible'));
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -32px 0px' }
+    );
+
+    targets.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [pageKey, data]);
 
   const handleSelectTab = (tabKey) => {
     const targetPath = TAB_TO_PATH[tabKey] || '/';
@@ -118,21 +146,8 @@ export default function HomePage({ pageKey = 'home' }) {
       );
     }
 
-    if (pageKey === 'notices' && data.notices?.length > 0) {
-      const topNotice = data.notices[0];
-      list.push(
-        buildNewsArticleSchema({
-          headline: pick(topNotice, 'title') || localizedSeo.title,
-          description: (pick(topNotice, 'body') || localizedSeo.description).slice(0, 160),
-          path: seoEntry.path,
-          image: seoEntry.image,
-          datePublished: topNotice.created_at,
-        })
-      );
-    }
-
     return list;
-  }, [pageKey, seoEntry, localizedSeo, lang, data.epatrikaHighlights, data.notices, pick]);
+  }, [pageKey, seoEntry, localizedSeo, lang, data.epatrikaHighlights, pick]);
 
   return (
     <div>
@@ -142,12 +157,13 @@ export default function HomePage({ pageKey = 'home' }) {
         path={seoEntry.path}
         image={seoEntry.image}
         lang={lang}
-        type={pageKey === 'digital-magazine' || pageKey === 'notices' ? 'article' : 'website'}
+        type={pageKey === 'digital-magazine' ? 'article' : 'website'}
         schemas={schemas}
       />
 
+      <div className="scroll-progress-bar" aria-hidden="true" />
       <TopIdentityBar activeTab={pageKey} onSelectTab={handleSelectTab} />
-      <main>
+      <main key={pageKey} className="page-view-enter">
         {error && (
           <div className="container" style={{ marginTop: '1rem' }}>
             <div className="card" style={{ borderColor: 'var(--danger)', color: 'var(--danger)' }}>
@@ -167,27 +183,15 @@ export default function HomePage({ pageKey = 'home' }) {
 
         {pageKey === 'about' && <AboutUsTab asPageHeading />}
 
-        {pageKey === 'academics' && <AcademicsStaffTab toppers={data.toppers} asPageHeading />}
+        {pageKey === 'academics' && <AcademicsStaffTab asPageHeading />}
 
-        {pageKey === 'nep-labs' && (
-          <>
-            <PillarsBento asPageHeading />
-            <GalleryAndFooter gallery={data.gallery} showAlbum showFacultyWall />
-          </>
-        )}
+        {pageKey === 'nep-labs' && <PillarsBento asPageHeading />}
 
         {pageKey === 'digital-magazine' && (
           <TalentSpotlight toppers={data.toppers} epatrika={data.epatrikaHighlights} asPageHeading />
         )}
 
         {pageKey === 'scholarships' && <SelfServiceDock defaultTool="scholarship" asPageHeading />}
-
-        {pageKey === 'notices' && (
-          <>
-            <PrincipalAndNotices notices={data.notices} asPageHeading />
-            <SelfServiceDock defaultTool="materials" />
-          </>
-        )}
 
         {pageKey === 'gallery' && (
           <GalleryAndFooter gallery={data.gallery} showAlbum showFacultyWall asPageHeading />
@@ -197,7 +201,7 @@ export default function HomePage({ pageKey = 'home' }) {
 
         {pageKey === 'contact' && <ContactUsTab asPageHeading />}
 
-        {pageKey !== 'nep-labs' && pageKey !== 'gallery' && (
+        {pageKey !== 'gallery' && (
           <GalleryAndFooter gallery={data.gallery} showAlbum={false} showFacultyWall={false} />
         )}
       </main>

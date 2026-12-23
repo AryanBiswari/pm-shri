@@ -33,7 +33,7 @@ export default function PrincipalAndNotices({ notices = [], asPageHeading = fals
     <section id="notice-board" className="container section">
       <div className="grid grid-2" style={{ alignItems: 'start' }}>
         {/* Left: Principal's Desk */}
-        <article className="card principal-card">
+        <article className="card principal-card reveal stagger-1">
           <h2 className="section-title" style={{ marginBottom: 0 }}>
             {t('principalDeskTitle')}
           </h2>
@@ -88,7 +88,7 @@ export default function PrincipalAndNotices({ notices = [], asPageHeading = fals
         </article>
 
         {/* Right: Tabbed Smart Notice Board */}
-        <div className="card">
+        <div className="card reveal stagger-2">
           <NoticeHeadingTag className="section-title">{t('noticeBoardTitle')}</NoticeHeadingTag>
           <p className="section-subtitle">{t('noticeBoardSub')}</p>
 

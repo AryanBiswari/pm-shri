@@ -152,15 +152,15 @@ export default function SchoolChatbot({ notices = [], toppers = [], onNavigateTa
             ? `📢 ताज़ा सूचनाएं:\n${latest.join('\n')}`
             : `📢 Latest Notices:\n${latest.join('\n')}`,
           actionLabel: isHi ? 'सभी सूचनाएं देखें' : 'View All Notices',
-          targetTab: 'notices',
+          targetTab: 'home',
         };
       }
       return {
         text: isHi
           ? 'अभी कोई ताज़ा सूचना लोड नहीं हुई है। कृपया सूचना पटल अनुभाग देखें।'
-          : 'Please check the Smart Notice Board tab for the latest official notices and circulars.',
+          : 'Please check the Notice Board section on the Home page for the latest official notices and circulars.',
         actionLabel: isHi ? 'सूचना पटल खोलें' : 'Open Notice Board',
-        targetTab: 'notices',
+        targetTab: 'home',
       };
     }
 
@@ -186,19 +186,19 @@ export default function SchoolChatbot({ notices = [], toppers = [], onNavigateTa
         });
         return {
           text: isHi
-            ? `🎁 उपलब्ध प्रमुख छात्रवृत्तियाँ:\n${summary.join('\n')}\nपात्रता एवं दस्तावेज़ देखने के लिए स्व-सेवा टूल्स खोलें।`
-            : `🎁 Available Scholarships:\n${summary.join('\n')}\nOpen Self-Service Tools under Notices to check eligibility & required documents.`,
+            ? `🎁 उपलब्ध प्रमुख छात्रवृत्तियाँ:\n${summary.join('\n')}\nपात्रता एवं दस्तावेज़ देखने के लिए छात्रवृत्ति टैब खोलें।`
+            : `🎁 Available Scholarships:\n${summary.join('\n')}\nOpen the Scholarships tab to check eligibility & required documents.`,
           actionLabel: isHi ? 'छात्रवृत्ति खोजक खोलें' : 'Open Scholarship Finder',
-          targetTab: 'notices',
+          targetTab: 'scholarships',
         };
       }
 
       return {
         text: isHi
-          ? 'छात्रवृत्ति योजनाओं और पात्रता की जांच के लिए सूचनाएं एवं स्व-सेवा टूल्स अनुभाग खोलें।'
-          : 'Open the Notices & Self-Service Tools tab to use the MP Scholarship Finder and check eligibility.',
-        actionLabel: isHi ? 'स्व-सेवा टूल्स खोलें' : 'Open Self-Service Tools',
-        targetTab: 'notices',
+          ? 'छात्रवृत्ति योजनाओं और पात्रता की जांच के लिए छात्रवृत्ति अनुभाग खोलें।'
+          : 'Open the Scholarships tab to use the MP Scholarship Finder and check eligibility.',
+        actionLabel: isHi ? 'छात्रवृत्ति खोलें' : 'Open Scholarships',
+        targetTab: 'scholarships',
       };
     }
 

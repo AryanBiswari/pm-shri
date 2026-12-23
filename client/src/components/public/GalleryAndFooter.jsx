@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { apiRequest } from '../../utils/api';
 import Tilt3D from '../common/Tilt3D';
@@ -22,6 +23,8 @@ export default function GalleryAndFooter({ gallery = [], showAlbum = true, showF
 
   useEffect(() => {
     if (!lightboxItem && !showSqafModal) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         setLightboxItem(null);
@@ -29,7 +32,10 @@ export default function GalleryAndFooter({ gallery = [], showAlbum = true, showF
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [lightboxItem, showSqafModal]);
 
   const openSqaf = async () => {
@@ -169,15 +175,15 @@ export default function GalleryAndFooter({ gallery = [], showAlbum = true, showF
       )}
 
       {/* Photo Lightbox Modal */}
-      {lightboxItem && (
+      {lightboxItem && createPortal(
         <div
           className="modal-backdrop"
           role="dialog"
           aria-modal="true"
           onClick={() => setLightboxItem(null)}
         >
-          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+          <div className="modal-box lightbox-box" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '0.75rem', flexShrink: 0 }}>
               <strong style={{ color: 'var(--primary)' }}>
                 {pick(lightboxItem, 'event_title')}
               </strong>
@@ -192,14 +198,15 @@ export default function GalleryAndFooter({ gallery = [], showAlbum = true, showF
             <img
               src={lightboxItem.image_url}
               alt={pick(lightboxItem, 'event_title')}
-              style={{ width: '100%', borderRadius: '8px' }}
+              className="lightbox-img"
             />
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Mandatory Public Disclosure / SQAF Modal */}
-      {showSqafModal && (
+      {showSqafModal && createPortal(
         <div
           className="modal-backdrop"
           role="dialog"
@@ -242,7 +249,8 @@ export default function GalleryAndFooter({ gallery = [], showAlbum = true, showF
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Official Institutional Footer */}
@@ -287,7 +295,12 @@ export default function GalleryAndFooter({ gallery = [], showAlbum = true, showF
         </div>
 
         <div className="container footer-bottom">
-          © {new Date().getFullYear()} {t('schoolShort')} • UDISE+ 23040120104
+          <div>
+            © {new Date().getFullYear()} {t('schoolShort')} • UDISE+ 23040120104
+          </div>
+          <div style={{ marginTop: '0.35rem', fontSize: '0.82rem', opacity: 0.9 }}>
+            Developed &amp; Copyright © {new Date().getFullYear()} <strong>Aryan Biswari</strong>. All Rights Reserved.
+          </div>
         </div>
       </footer>
     </>

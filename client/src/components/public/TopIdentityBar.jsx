@@ -10,7 +10,6 @@ const NAV_TABS = [
   { key: 'nep-labs', path: '/nep-labs', icon: '🔬', en: 'NEP 2020 Labs', hi: 'एनईपी 2020 लैब' },
   { key: 'digital-magazine', path: '/digital-magazine', icon: '✍️', en: 'Digital Magazine', hi: 'ई-पत्रिका' },
   { key: 'scholarships', path: '/scholarships', icon: '🎓', en: 'Scholarships', hi: 'छात्रवृत्ति' },
-  { key: 'notices', path: '/notices', icon: '📢', en: 'Notices', hi: 'सूचना पटल' },
   { key: 'gallery', path: '/gallery', icon: '🖼️', en: 'Gallery', hi: 'गैलरी' },
   { key: 'admissions', path: '/admissions', icon: '📝', en: 'Admissions', hi: 'प्रवेश' },
   { key: 'contact', path: '/contact', icon: '📍', en: 'Contact', hi: 'संपर्क' },

@@ -9,11 +9,10 @@ const QUALIFICATION_MAP = {
   COMPUTER_OPERATOR: 'BCA / PGDCA / B.Sc. (IT) (Computer Operator)',
 };
 
-export default function AcademicsStaffTab({ toppers = [], asPageHeading = true }) {
+export default function AcademicsStaffTab({ asPageHeading = true }) {
   const { lang } = useLanguage();
   const HeadingTag = asPageHeading ? 'h1' : 'h2';
   const [staff, setStaff] = useState([]);
-  const [enrolment, setEnrolment] = useState([]);
   const [ttClass, setTtClass] = useState('10th A');
   const [ttDay, setTtDay] = useState('Monday');
   const [timetable, setTimetable] = useState([]);
@@ -22,7 +21,6 @@ export default function AcademicsStaffTab({ toppers = [], asPageHeading = true }
     apiRequest('/api/public/staff-academics')
       .then((res) => {
         setStaff(res.staff || []);
-        setEnrolment(res.enrolment || []);
       })
       .catch(() => {});
   }, []);
@@ -32,8 +30,6 @@ export default function AcademicsStaffTab({ toppers = [], asPageHeading = true }
       .then((res) => setTimetable(res.timetable || []))
       .catch(() => setTimetable([]));
   }, [ttClass, ttDay]);
-
-  const totalEnrolled = enrolment.reduce((sum, row) => sum + Number(row.girls_count || 0), 0);
 
   return (
     <section className="container section">
@@ -71,58 +67,6 @@ export default function AcademicsStaffTab({ toppers = [], asPageHeading = true }
               ))}
             </tbody>
           </table>
-        </div>
-      </div>
-
-      {/* Class-wise Enrolment & Toppers */}
-      <div className="grid grid-2" style={{ marginBottom: '1.5rem' }}>
-        <div className="card">
-          <h3 style={{ marginTop: 0, color: 'var(--primary)' }}>
-            📊 {lang === 'hi' ? 'कक्षावार छात्रा नामांकन' : 'Class-Wise Enrolment'}
-          </h3>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>{lang === 'hi' ? 'कक्षा' : 'Class'}</th>
-                  <th>{lang === 'hi' ? 'संकाय / वर्ग' : 'Streams / Sections'}</th>
-                  <th>{lang === 'hi' ? 'नामांकित छात्राएं' : 'Girls Enrolled'}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {enrolment.map((row) => (
-                  <tr key={row.class_grade}>
-                    <td><strong>{row.class_grade}</strong></td>
-                    <td>{row.streams}</td>
-                    <td><strong>{row.girls_count}</strong></td>
-                  </tr>
-                ))}
-                <tr>
-                  <td colSpan={2}><strong>{lang === 'hi' ? 'कुल नामांकन' : 'Total Enrolled'}</strong></td>
-                  <td><strong style={{ color: 'var(--primary)' }}>{totalEnrolled}</strong></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="card">
-          <h3 style={{ marginTop: 0, color: 'var(--primary)' }}>
-            🏆 {lang === 'hi' ? 'एमपी बोर्ड मेधावी छात्राएं' : 'MP Board Toppers'}
-          </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-            {toppers.map((topper) => (
-              <div key={topper.id} className="topper-item">
-                <div>
-                  <strong>{topper.student_name}</strong>
-                  <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                    Class {topper.class_grade} • {topper.stream} ({topper.academic_year})
-                  </div>
-                </div>
-                <span className="topper-pct">{topper.percentage}%</span>
-              </div>
-            ))}
-          </div>
         </div>
       </div>
 

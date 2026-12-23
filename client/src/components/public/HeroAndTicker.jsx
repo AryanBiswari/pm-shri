@@ -43,6 +43,15 @@ export default function HeroAndTicker({ urgentNotices = [], onNavigateTab }) {
 
   const currentSlide = HERO_SLIDES[slideIdx];
 
+  const scrollToNoticeBoard = () => {
+    const el = document.getElementById('notice-board');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    } else if (onNavigateTab) {
+      onNavigateTab('home');
+    }
+  };
+
   return (
     <>
       <section className="hero-section">
@@ -62,7 +71,7 @@ export default function HeroAndTicker({ urgentNotices = [], onNavigateTab }) {
               <button
                 type="button"
                 className="btn btn-hero-ghost"
-                onClick={() => onNavigateTab && onNavigateTab('notices')}
+                onClick={scrollToNoticeBoard}
               >
                 {t('ctaNotices')}
               </button>
@@ -84,7 +93,8 @@ export default function HeroAndTicker({ urgentNotices = [], onNavigateTab }) {
               </span>
               <div className="hero-3d-layer">
                 <img
-                  className="hero-illustration"
+                  key={currentSlide.src}
+                  className="hero-illustration hero-slide-img"
                   src={currentSlide.src}
                   alt={lang === 'hi' ? currentSlide.caption_hi : currentSlide.caption_en}
                 />
@@ -136,7 +146,7 @@ export default function HeroAndTicker({ urgentNotices = [], onNavigateTab }) {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => onNavigateTab && onNavigateTab('notices')}
+                  onClick={scrollToNoticeBoard}
                   className="ticker-link"
                   style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                 >

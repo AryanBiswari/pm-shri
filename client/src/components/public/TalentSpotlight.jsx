@@ -75,7 +75,7 @@ export default function TalentSpotlight({ toppers = [], epatrika = [], asPageHea
 
       <div className="grid grid-2">
         {/* Toppers Wall */}
-        <div className="card">
+        <div className="card reveal stagger-1">
           <h3 style={{ marginTop: 0, color: 'var(--primary)' }}>
             🏆 {t('toppersHeading')}
           </h3>
@@ -95,7 +95,7 @@ export default function TalentSpotlight({ toppers = [], epatrika = [], asPageHea
         </div>
 
         {/* E-Patrika Highlights */}
-        <div className="card">
+        <div className="card reveal stagger-2">
           <div
             style={{
               display: 'flex',
