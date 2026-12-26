@@ -22,7 +22,7 @@ function getSiteUrl(req) {
   }
   const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
   const host = req.get('host');
-  return host ? `${protocol}://${host}` : 'https://pmshridabra.edu.in';
+  return host ? `${protocol}://${host}` : 'https://pmshrigirlsdabra.com';
 }
 
 function escapeXml(str) {

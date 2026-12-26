@@ -1,4 +1,4 @@
-export const SITE_URL = (process.env.REACT_APP_SITE_URL || 'https://pmshridabra.edu.in').replace(/\/+$/, '');
+export const SITE_URL = (process.env.REACT_APP_SITE_URL || 'https://pmshrigirlsdabra.com').replace(/\/+$/, '');
 export const DEFAULT_OG_IMAGE = `${SITE_URL}/assets/hero-campus.jpg`;
 
 export const SCHOOL_IDENTITY = {
