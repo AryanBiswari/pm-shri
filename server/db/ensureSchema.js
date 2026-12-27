@@ -1,4 +1,5 @@
 const pool = require('./pool');
+const { DEFAULT_MAGAZINE_CONTENT } = require('../config/defaultMagazine');
 
 const INITIAL_ALBUM_ITEMS = [
   { category: 'NATIONAL', event_title_en: 'Har Ghar Tiranga Patriotic Assembly', event_title_hi: 'हर घर तिरंगा देशभक्ति सभा', image_url: '/assets/album/tiranga-assembly.webp' },
@@ -31,6 +32,25 @@ const INITIAL_ALBUM_ITEMS = [
 async function ensureSchema() {
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS qualification VARCHAR(160) DEFAULT ''`);
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_staff_editor BOOLEAN NOT NULL DEFAULT FALSE`);
+  await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_magazine_editor BOOLEAN NOT NULL DEFAULT FALSE`);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS magazine_content (
+      edition_key VARCHAR(64) PRIMARY KEY,
+      content_json JSONB NOT NULL,
+      updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query(
+    `INSERT INTO magazine_content (edition_key, content_json)
+     VALUES ($1, $2::jsonb)
+     ON CONFLICT (edition_key) DO NOTHING`,
+    ['udaan-2026-27', JSON.stringify(DEFAULT_MAGAZINE_CONTENT)]
+  );
+  // Ensure existing primary super admin always holds magazine editor rights
+  await pool.query(
+    `UPDATE users SET is_magazine_editor = TRUE WHERE LOWER(email) = 'admin@pmshridabra.edu.in'`
+  );
   await pool.query(`
     ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
     ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER', 'COMPUTER_OPERATOR'));

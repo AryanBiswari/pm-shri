@@ -1,8 +1,26 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const pool = require('../db/pool');
-const { handleSingleFile } = require('../middleware/upload');
+const { handleSingleFile, unlinkUploadedFile } = require('../middleware/upload');
+const { DEFAULT_MAGAZINE_CONTENT } = require('../config/defaultMagazine');
 
 const router = express.Router();
+
+const epatrikaLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many E-Patrika submissions from this IP. Please try again later.' },
+});
+
+const grievanceLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many submissions from this IP. Please try again later.' },
+});
 
 // Aggregated homepage payload
 router.get('/home', async (_req, res) => {
@@ -109,6 +127,29 @@ router.get('/scholarships', async (req, res) => {
   }
 });
 
+// Live Digital Magazine content (Udaan 2026-27)
+router.get('/magazine', async (_req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT edition_key, content_json, updated_at
+       FROM magazine_content
+       WHERE edition_key = $1`,
+      ['udaan-2026-27']
+    );
+    if (rows.length === 0) {
+      return res.json({ editionKey: 'udaan-2026-27', content: DEFAULT_MAGAZINE_CONTENT, updatedAt: null });
+    }
+    return res.json({
+      editionKey: rows[0].edition_key,
+      content: rows[0].content_json,
+      updatedAt: rows[0].updated_at,
+    });
+  } catch (err) {
+    console.error('Public magazine GET error:', err);
+    return res.json({ editionKey: 'udaan-2026-27', content: DEFAULT_MAGAZINE_CONTENT, updatedAt: null });
+  }
+});
+
 // Approved E-Patrika entries
 router.get('/epatrika', async (req, res) => {
   try {
@@ -133,45 +174,53 @@ router.get('/epatrika', async (req, res) => {
 });
 
 // Student E-Patrika submission (always saved as PENDING)
-router.post('/epatrika', handleSingleFile('file'), async (req, res) => {
-  try {
-    const { student_name, class_grade, entry_type, title_en, title_hi, content } = req.body || {};
-    const allowedTypes = ['POEM', 'ART', 'ESSAY', 'SCIENCE_MODEL'];
+router.post(
+  '/epatrika',
+  epatrikaLimiter,
+  handleSingleFile('file', { maxFileSize: 5 * 1024 * 1024 }),
+  async (req, res) => {
+    try {
+      const { student_name, class_grade, entry_type, title_en, title_hi, content } = req.body || {};
+      const allowedTypes = ['POEM', 'ART', 'ESSAY', 'SCIENCE_MODEL'];
 
-    if (!student_name || !class_grade || !entry_type || !content) {
-      return res.status(400).json({ error: 'Student name, class, entry type, and content are required.' });
+      if (!student_name || !class_grade || !entry_type || !content) {
+        unlinkUploadedFile(req.uploadedFileUrl);
+        return res.status(400).json({ error: 'Student name, class, entry type, and content are required.' });
+      }
+      if (!allowedTypes.includes(entry_type.toUpperCase())) {
+        unlinkUploadedFile(req.uploadedFileUrl);
+        return res.status(400).json({ error: 'Invalid E-Patrika entry type.' });
+      }
+
+      const safeTitleEn = (title_en || title_hi || 'Student Creative Entry').trim();
+      const safeTitleHi = (title_hi || title_en || 'छात्रा रचनात्मक प्रविष्टि').trim();
+
+      const { rows } = await pool.query(
+        `INSERT INTO epatrika_entries (student_name, class_grade, entry_type, title_en, title_hi, content, media_url, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING')
+         RETURNING id, student_name, class_grade, entry_type, title_en, title_hi, status, created_at`,
+        [
+          student_name.trim(),
+          class_grade.trim(),
+          entry_type.toUpperCase(),
+          safeTitleEn,
+          safeTitleHi,
+          content.trim(),
+          req.uploadedFileUrl || null,
+        ]
+      );
+
+      return res.status(201).json({
+        message: 'Submission received and queued for teacher review.',
+        entry: rows[0],
+      });
+    } catch (err) {
+      unlinkUploadedFile(req.uploadedFileUrl);
+      console.error('Public epatrika POST error:', err);
+      return res.status(500).json({ error: 'Failed to submit E-Patrika entry.' });
     }
-    if (!allowedTypes.includes(entry_type.toUpperCase())) {
-      return res.status(400).json({ error: 'Invalid E-Patrika entry type.' });
-    }
-
-    const safeTitleEn = (title_en || title_hi || 'Student Creative Entry').trim();
-    const safeTitleHi = (title_hi || title_en || 'छात्रा रचनात्मक प्रविष्टि').trim();
-
-    const { rows } = await pool.query(
-      `INSERT INTO epatrika_entries (student_name, class_grade, entry_type, title_en, title_hi, content, media_url, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING')
-       RETURNING id, student_name, class_grade, entry_type, title_en, title_hi, status, created_at`,
-      [
-        student_name.trim(),
-        class_grade.trim(),
-        entry_type.toUpperCase(),
-        safeTitleEn,
-        safeTitleHi,
-        content.trim(),
-        req.uploadedFileUrl || null,
-      ]
-    );
-
-    return res.status(201).json({
-      message: 'Submission received and queued for teacher review.',
-      entry: rows[0],
-    });
-  } catch (err) {
-    console.error('Public epatrika POST error:', err);
-    return res.status(500).json({ error: 'Failed to submit E-Patrika entry.' });
   }
-});
+);
 
 // MP Board Study Materials & Career Corner
 router.get('/study-materials', async (req, res) => {
@@ -247,7 +296,7 @@ router.get('/timetable', async (req, res) => {
 });
 
 // Anonymous Suraksha & Sujhav Box (strictly no IP/student login stored)
-router.post('/grievances', async (req, res) => {
+router.post('/grievances', grievanceLimiter, async (req, res) => {
   try {
     const { category, message } = req.body || {};
     const allowed = ['SAFETY', 'ACADEMIC', 'FACILITY', 'SUGGESTION'];

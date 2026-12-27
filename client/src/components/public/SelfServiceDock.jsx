@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { apiRequest } from '../../utils/api';
+import { MATERIAL_TYPE_LABELS, getLabel, getDayLabel } from '../../utils/labels';
 
 export default function SelfServiceDock({ defaultTool = 'scholarship', asPageHeading = false }) {
   const { lang, t, pick } = useLanguage();
@@ -31,6 +32,8 @@ export default function SelfServiceDock({ defaultTool = 'scholarship', asPageHea
   const [grievCat, setGrievCat] = useState('SAFETY');
   const [grievMsg, setGrievMsg] = useState('');
   const [grievStatus, setGrievStatus] = useState('');
+  const [grievIsError, setGrievIsError] = useState(false);
+  const [grievSubmitting, setGrievSubmitting] = useState(false);
 
   useEffect(() => {
     if (activeTool === 'scholarship') {
@@ -51,29 +54,50 @@ export default function SelfServiceDock({ defaultTool = 'scholarship', asPageHea
   }, [activeTool, matClass, matType]);
 
   useEffect(() => {
-    if (activeTool === 'timetable') {
-      apiRequest(`/api/public/timetable?class_grade=${encodeURIComponent(ttClass)}&day_of_week=${encodeURIComponent(ttDay)}`)
-        .then((res) => setTimetable(res.timetable || []))
-        .catch(() => setTimetable([]));
-    }
+    if (activeTool !== 'timetable') return undefined;
+    const controller = new AbortController();
+    let cancelled = false;
+
+    apiRequest(
+      `/api/public/timetable?class_grade=${encodeURIComponent(ttClass)}&day_of_week=${encodeURIComponent(ttDay)}`,
+      { signal: controller.signal }
+    )
+      .then((res) => {
+        if (!cancelled) setTimetable(res.timetable || []);
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError' && !cancelled) setTimetable([]);
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, [activeTool, ttClass, ttDay]);
 
   const handleGrievanceSubmit = async (e) => {
     e.preventDefault();
+    if (grievSubmitting) return;
     setGrievStatus('');
+    setGrievIsError(false);
+    setGrievSubmitting(true);
     try {
       await apiRequest('/api/public/grievances', {
         method: 'POST',
         body: JSON.stringify({ category: grievCat, message: grievMsg }),
       });
       setGrievMsg('');
+      setGrievIsError(false);
       setGrievStatus(
         lang === 'hi'
           ? 'आपका संदेश गोपनीय रूप से प्राचार्य डेस्क को भेज दिया गया है।'
           : 'Your feedback was submitted anonymously to the Principal desk.'
       );
     } catch (err) {
+      setGrievIsError(true);
       setGrievStatus(err.message);
+    } finally {
+      setGrievSubmitting(false);
     }
   };
 
@@ -119,33 +143,35 @@ export default function SelfServiceDock({ defaultTool = 'scholarship', asPageHea
           <div>
             <div className="grid grid-2" style={{ marginBottom: '1rem' }}>
               <div className="form-group">
-                <label className="form-label">
+                <label htmlFor="dock-sch-class" className="form-label">
                   {lang === 'hi' ? '1. कक्षा चुनें' : '1. Select Class'}
                 </label>
                 <select
+                  id="dock-sch-class"
                   className="form-control"
                   value={schClass}
                   onChange={(e) => setSchClass(e.target.value)}
                 >
-                  <option value="9th">Class 9th</option>
-                  <option value="10th">Class 10th</option>
-                  <option value="11th">Class 11th</option>
-                  <option value="12th">Class 12th</option>
+                  <option value="9th">{lang === 'hi' ? 'कक्षा 9वीं' : 'Class 9th'}</option>
+                  <option value="10th">{lang === 'hi' ? 'कक्षा 10वीं' : 'Class 10th'}</option>
+                  <option value="11th">{lang === 'hi' ? 'कक्षा 11वीं' : 'Class 11th'}</option>
+                  <option value="12th">{lang === 'hi' ? 'कक्षा 12वीं' : 'Class 12th'}</option>
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">
+                <label htmlFor="dock-sch-cat" className="form-label">
                   {lang === 'hi' ? '2. वर्ग चुनें' : '2. Select Category'}
                 </label>
                 <select
+                  id="dock-sch-cat"
                   className="form-control"
                   value={schCat}
                   onChange={(e) => setSchCat(e.target.value)}
                 >
-                  <option value="GENERAL">General / सामान्य</option>
-                  <option value="OBC">OBC / पिछड़ा वर्ग</option>
-                  <option value="SC">SC / अनुसूचित जाति</option>
-                  <option value="ST">ST / अनुसूचित जनजाति</option>
+                  <option value="GENERAL">{lang === 'hi' ? 'सामान्य' : 'General'}</option>
+                  <option value="OBC">{lang === 'hi' ? 'पिछड़ा वर्ग (OBC)' : 'OBC'}</option>
+                  <option value="SC">{lang === 'hi' ? 'अनुसूचित जाति (SC)' : 'SC'}</option>
+                  <option value="ST">{lang === 'hi' ? 'अनुसूचित जनजाति (ST)' : 'ST'}</option>
                 </select>
               </div>
             </div>
@@ -190,8 +216,9 @@ export default function SelfServiceDock({ defaultTool = 'scholarship', asPageHea
           <div>
             <div className="grid grid-2" style={{ marginBottom: '1rem' }}>
               <div className="form-group">
-                <label className="form-label">{lang === 'hi' ? 'कक्षा' : 'Class'}</label>
+                <label htmlFor="dock-mat-class" className="form-label">{lang === 'hi' ? 'कक्षा' : 'Class'}</label>
                 <select
+                  id="dock-mat-class"
                   className="form-control"
                   value={matClass}
                   onChange={(e) => setMatClass(e.target.value)}
@@ -204,17 +231,18 @@ export default function SelfServiceDock({ defaultTool = 'scholarship', asPageHea
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">{lang === 'hi' ? 'सामग्री प्रकार' : 'Material Type'}</label>
+                <label htmlFor="dock-mat-type" className="form-label">{lang === 'hi' ? 'सामग्री प्रकार' : 'Material Type'}</label>
                 <select
+                  id="dock-mat-type"
                   className="form-control"
                   value={matType}
                   onChange={(e) => setMatType(e.target.value)}
                 >
                   <option value="ALL">{lang === 'hi' ? 'सभी प्रकार' : 'All Types'}</option>
-                  <option value="NCERT_BOOK">NCERT Book</option>
-                  <option value="BLUEPRINT">MP Board Blueprint</option>
-                  <option value="PYQ">Previous Year Papers (PYQ)</option>
-                  <option value="CAREER_GUIDE">CUET / NEET / Nursing Career Guide</option>
+                  <option value="NCERT_BOOK">{getLabel(MATERIAL_TYPE_LABELS, 'NCERT_BOOK', lang)}</option>
+                  <option value="BLUEPRINT">{getLabel(MATERIAL_TYPE_LABELS, 'BLUEPRINT', lang)}</option>
+                  <option value="PYQ">{getLabel(MATERIAL_TYPE_LABELS, 'PYQ', lang)}</option>
+                  <option value="CAREER_GUIDE">{getLabel(MATERIAL_TYPE_LABELS, 'CAREER_GUIDE', lang)}</option>
                 </select>
               </div>
             </div>
@@ -223,7 +251,7 @@ export default function SelfServiceDock({ defaultTool = 'scholarship', asPageHea
               {materials.map((m) => (
                 <div key={m.id} className="notice-item">
                   <div className="notice-meta">
-                    <span className="badge badge-info">{m.material_type}</span>
+                    <span className="badge badge-info">{getLabel(MATERIAL_TYPE_LABELS, m.material_type, lang)}</span>
                     <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                       {m.class_grade} • {m.subject}
                     </span>
@@ -245,8 +273,9 @@ export default function SelfServiceDock({ defaultTool = 'scholarship', asPageHea
           <div>
             <div className="grid grid-2" style={{ marginBottom: '1rem' }}>
               <div className="form-group">
-                <label className="form-label">{lang === 'hi' ? 'कक्षा चुनें' : 'Select Class'}</label>
+                <label htmlFor="dock-tt-class" className="form-label">{lang === 'hi' ? 'कक्षा चुनें' : 'Select Class'}</label>
                 <select
+                  id="dock-tt-class"
                   className="form-control"
                   value={ttClass}
                   onChange={(e) => setTtClass(e.target.value)}
@@ -258,14 +287,15 @@ export default function SelfServiceDock({ defaultTool = 'scholarship', asPageHea
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">{lang === 'hi' ? 'दिन चुनें' : 'Select Day'}</label>
+                <label htmlFor="dock-tt-day" className="form-label">{lang === 'hi' ? 'दिन चुनें' : 'Select Day'}</label>
                 <select
+                  id="dock-tt-day"
                   className="form-control"
                   value={ttDay}
                   onChange={(e) => setTtDay(e.target.value)}
                 >
                   {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d) => (
-                    <option key={d} value={d}>{d}</option>
+                    <option key={d} value={d}>{getDayLabel(d, lang)}</option>
                   ))}
                 </select>
               </div>
@@ -290,7 +320,7 @@ export default function SelfServiceDock({ defaultTool = 'scholarship', asPageHea
                   ) : (
                     timetable.map((row) => (
                       <tr key={row.id}>
-                        <td><strong>Period {row.period_number}</strong></td>
+                        <td><strong>{lang === 'hi' ? `कालखंड ${row.period_number}` : `Period ${row.period_number}`}</strong></td>
                         <td>{row.subject}</td>
                         <td>{row.teacher_name || '—'}</td>
                       </tr>
@@ -312,26 +342,28 @@ export default function SelfServiceDock({ defaultTool = 'scholarship', asPageHea
             </p>
 
             <div className="form-group">
-              <label className="form-label">
+              <label htmlFor="dock-griev-cat" className="form-label">
                 {lang === 'hi' ? 'विषय श्रेणी' : 'Category'}
               </label>
               <select
+                id="dock-griev-cat"
                 className="form-control"
                 value={grievCat}
                 onChange={(e) => setGrievCat(e.target.value)}
               >
-                <option value="SAFETY">Safety / सुरक्षा</option>
-                <option value="ACADEMIC">Academic / शैक्षणिक</option>
-                <option value="FACILITY">Facility / विद्यालय सुविधा</option>
-                <option value="SUGGESTION">Suggestion / सुझाव</option>
+                <option value="SAFETY">{lang === 'hi' ? 'सुरक्षा' : 'Safety'}</option>
+                <option value="ACADEMIC">{lang === 'hi' ? 'शैक्षणिक' : 'Academic'}</option>
+                <option value="FACILITY">{lang === 'hi' ? 'विद्यालय सुविधा' : 'Facility'}</option>
+                <option value="SUGGESTION">{lang === 'hi' ? 'सुझाव' : 'Suggestion'}</option>
               </select>
             </div>
 
             <div className="form-group">
-              <label className="form-label">
+              <label htmlFor="dock-griev-msg" className="form-label">
                 {lang === 'hi' ? 'आपका संदेश *' : 'Your Message *'}
               </label>
               <textarea
+                id="dock-griev-msg"
                 className="form-control"
                 rows={4}
                 required
@@ -346,11 +378,22 @@ export default function SelfServiceDock({ defaultTool = 'scholarship', asPageHea
             </div>
 
             {grievStatus && (
-              <p style={{ color: 'var(--success)', fontWeight: 600 }}>{grievStatus}</p>
+              <p
+                role={grievIsError ? 'alert' : 'status'}
+                style={{ color: grievIsError ? 'var(--danger)' : 'var(--success)', fontWeight: 600 }}
+              >
+                {grievStatus}
+              </p>
             )}
 
-            <button type="submit" className="btn btn-primary">
-              {lang === 'hi' ? 'गोपनीय रूप से भेजें' : 'Submit Anonymously'}
+            <button type="submit" className="btn btn-primary" disabled={grievSubmitting}>
+              {grievSubmitting
+                ? lang === 'hi'
+                  ? 'भेजा जा रहा है...'
+                  : 'Submitting...'
+                : lang === 'hi'
+                ? 'गोपनीय रूप से भेजें'
+                : 'Submit Anonymously'}
             </button>
           </form>
         )}

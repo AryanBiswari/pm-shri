@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../../utils/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { ROLE_LABELS, getLabel, getDayLabel } from '../../utils/labels';
 
 const QUALIFICATION_MAP = {
   PRINCIPAL: 'Ph.D., M.A., B.Ed. (Principal)',
@@ -26,9 +27,24 @@ export default function AcademicsStaffTab({ asPageHeading = true }) {
   }, []);
 
   useEffect(() => {
-    apiRequest(`/api/public/timetable?class_grade=${encodeURIComponent(ttClass)}&day_of_week=${encodeURIComponent(ttDay)}`)
-      .then((res) => setTimetable(res.timetable || []))
-      .catch(() => setTimetable([]));
+    const controller = new AbortController();
+    let cancelled = false;
+
+    apiRequest(
+      `/api/public/timetable?class_grade=${encodeURIComponent(ttClass)}&day_of_week=${encodeURIComponent(ttDay)}`,
+      { signal: controller.signal }
+    )
+      .then((res) => {
+        if (!cancelled) setTimetable(res.timetable || []);
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError' && !cancelled) setTimetable([]);
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, [ttClass, ttDay]);
 
   return (
@@ -60,7 +76,7 @@ export default function AcademicsStaffTab({ asPageHeading = true }) {
                 <tr key={member.id}>
                   <td>{index + 1}</td>
                   <td><strong>{member.name}</strong></td>
-                  <td><span className="badge badge-info">{member.role}</span></td>
+                  <td><span className="badge badge-info">{getLabel(ROLE_LABELS, member.role, lang)}</span></td>
                   <td>{member.subject || '—'}</td>
                   <td>{member.qualification?.trim() || QUALIFICATION_MAP[member.role] || 'B.Ed. / Post Graduate'}</td>
                 </tr>
@@ -72,13 +88,13 @@ export default function AcademicsStaffTab({ asPageHeading = true }) {
 
       {/* Class-wise Timetable */}
       <div className="card">
-        <h3 style={{ marginTop: 0, color: 'var(--primary)' }}>
+        <h2 style={{ marginTop: 0, color: 'var(--primary)', fontSize: '1.2rem' }}>
           🗓️ {lang === 'hi' ? 'कक्षावार समय-सारणी' : 'Class-Wise Timetable'}
-        </h3>
+        </h2>
         <div className="grid grid-2" style={{ marginBottom: '1rem' }}>
           <div className="form-group">
-            <label className="form-label">{lang === 'hi' ? 'कक्षा चुनें' : 'Select Class'}</label>
-            <select className="form-control" value={ttClass} onChange={(e) => setTtClass(e.target.value)}>
+            <label htmlFor="acad-tt-class" className="form-label">{lang === 'hi' ? 'कक्षा चुनें' : 'Select Class'}</label>
+            <select id="acad-tt-class" className="form-control" value={ttClass} onChange={(e) => setTtClass(e.target.value)}>
               <option value="9th A">9th A</option>
               <option value="10th A">10th A</option>
               <option value="11th Sci">11th Sci</option>
@@ -86,10 +102,10 @@ export default function AcademicsStaffTab({ asPageHeading = true }) {
             </select>
           </div>
           <div className="form-group">
-            <label className="form-label">{lang === 'hi' ? 'दिन चुनें' : 'Select Day'}</label>
-            <select className="form-control" value={ttDay} onChange={(e) => setTtDay(e.target.value)}>
+            <label htmlFor="acad-tt-day" className="form-label">{lang === 'hi' ? 'दिन चुनें' : 'Select Day'}</label>
+            <select id="acad-tt-day" className="form-control" value={ttDay} onChange={(e) => setTtDay(e.target.value)}>
               {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d) => (
-                <option key={d} value={d}>{d}</option>
+                <option key={d} value={d}>{getDayLabel(d, lang)}</option>
               ))}
             </select>
           </div>
@@ -114,7 +130,7 @@ export default function AcademicsStaffTab({ asPageHeading = true }) {
               ) : (
                 timetable.map((row) => (
                   <tr key={row.id}>
-                    <td><strong>Period {row.period_number}</strong></td>
+                    <td><strong>{lang === 'hi' ? `कालखंड ${row.period_number}` : `Period ${row.period_number}`}</strong></td>
                     <td>{row.subject}</td>
                     <td>{row.teacher_name || '—'}</td>
                   </tr>

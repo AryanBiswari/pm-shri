@@ -1,7 +1,6 @@
 const jwt = require('jsonwebtoken');
 const pool = require('../db/pool');
-
-const JWT_SECRET = process.env.JWT_SECRET || 'pmshri_dabra_23040120104_secret';
+const { JWT_SECRET } = require('../config/jwt');
 
 /**
  * Verifies Bearer JWT token and attaches active user record to req.user.
@@ -16,7 +15,7 @@ async function verifyToken(req, res, next) {
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
     const { rows } = await pool.query(
-      'SELECT id, name, email, role, subject, is_epatrika_editor, is_staff_editor, active FROM users WHERE id = $1',
+      'SELECT id, name, email, role, subject, is_epatrika_editor, is_staff_editor, is_magazine_editor, active FROM users WHERE id = $1',
       [decoded.id]
     );
     if (rows.length === 0 || !rows[0].active) {
@@ -106,6 +105,20 @@ function requireStaffEditor(req, res, next) {
   return next();
 }
 
+/**
+ * Allows Admin or any faculty/staff granted Digital Magazine editor permission.
+ */
+function requireMagazineEditor(req, res, next) {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Authentication required.' });
+  }
+  const isAllowed = req.user.role === 'ADMIN' || Boolean(req.user.is_magazine_editor);
+  if (!isAllowed) {
+    return res.status(403).json({ error: 'Digital Magazine editor permission required.' });
+  }
+  return next();
+}
+
 module.exports = {
   verifyToken,
   requireAdmin,
@@ -114,4 +127,5 @@ module.exports = {
   requireEpatrikaEditor,
   requireIctAccess,
   requireStaffEditor,
+  requireMagazineEditor,
 };

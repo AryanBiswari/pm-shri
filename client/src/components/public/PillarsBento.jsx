@@ -441,7 +441,7 @@ export default function PillarsBento({ asPageHeading = false }) {
       <div className="nep-hero reveal">
         <div className="nep-hero-content">
           <span className="nep-badge">
-            🇮🇳 {lang === 'hi' ? 'एनईपी 2020 आदर्श परिसर • पीएम श्री पहल' : 'NEP 2020 Exemplar Campus • PM SHRI Initiative'}
+            ✦ {lang === 'hi' ? 'एनईपी 2020 आदर्श परिसर • पीएम श्री पहल' : 'NEP 2020 Exemplar Campus • PM SHRI Initiative'}
           </span>
           <HeadingTag className="nep-hero-title">
             {lang === 'hi'

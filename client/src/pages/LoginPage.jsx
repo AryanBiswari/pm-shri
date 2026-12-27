@@ -59,8 +59,9 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit}>
             <div className="form-group">
-              <label className="form-label">{lang === 'hi' ? 'ईमेल' : 'Email'}</label>
+              <label htmlFor="login-email" className="form-label">{lang === 'hi' ? 'ईमेल' : 'Email'}</label>
               <input
+                id="login-email"
                 type="email"
                 className="form-control"
                 required
@@ -71,8 +72,9 @@ export default function LoginPage() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">{lang === 'hi' ? 'पासवर्ड' : 'Password'}</label>
+              <label htmlFor="login-password" className="form-label">{lang === 'hi' ? 'पासवर्ड' : 'Password'}</label>
               <PasswordInput
+                id="login-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

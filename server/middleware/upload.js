@@ -14,19 +14,98 @@ fs.mkdirSync(DOCS_DIR, { recursive: true });
 const IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const DOC_MIMES = new Set(['application/pdf']);
 const TARGET_MAX_BYTES = 150 * 1024; // 150KB for low-bandwidth 4G optimization
+const DEFAULT_MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB max raw upload
 
 const storage = multer.memoryStorage();
 
-const upload = multer({
-  storage,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB max raw upload
-  fileFilter: (_req, file, cb) => {
-    if (IMAGE_MIMES.has(file.mimetype) || DOC_MIMES.has(file.mimetype)) {
-      return cb(null, true);
-    }
-    return cb(new Error('Unsupported file type. Only JPG, PNG, WebP images and PDF documents are allowed.'));
-  },
-});
+function createUploader(maxFileSize = DEFAULT_MAX_FILE_SIZE) {
+  return multer({
+    storage,
+    limits: { fileSize: maxFileSize },
+    fileFilter: (_req, file, cb) => {
+      if (IMAGE_MIMES.has(file.mimetype) || DOC_MIMES.has(file.mimetype)) {
+        return cb(null, true);
+      }
+      return cb(new Error('Unsupported file type. Only JPG, PNG, WebP images and PDF documents are allowed.'));
+    },
+  });
+}
+
+/**
+ * Validates file magic bytes against declared MIME type to prevent spoofed uploads.
+ */
+function hasValidMagicBytes(buffer, mimetype) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 4) {
+    return false;
+  }
+
+  if (mimetype === 'application/pdf') {
+    return (
+      buffer.length >= 5 &&
+      buffer[0] === 0x25 && // %
+      buffer[1] === 0x50 && // P
+      buffer[2] === 0x44 && // D
+      buffer[3] === 0x46 && // F
+      buffer[4] === 0x2d    // -
+    );
+  }
+
+  if (mimetype === 'image/jpeg') {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+
+  if (mimetype === 'image/png') {
+    return (
+      buffer.length >= 8 &&
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47 &&
+      buffer[4] === 0x0d &&
+      buffer[5] === 0x0a &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0x0a
+    );
+  }
+
+  if (mimetype === 'image/webp') {
+    return (
+      buffer.length >= 12 &&
+      buffer.toString('ascii', 0, 4) === 'RIFF' &&
+      buffer.toString('ascii', 8, 12) === 'WEBP'
+    );
+  }
+
+  if (mimetype === 'image/gif') {
+    if (buffer.length < 6) return false;
+    const header = buffer.toString('ascii', 0, 6);
+    return header === 'GIF87a' || header === 'GIF89a';
+  }
+
+  return false;
+}
+
+/**
+ * Safely deletes a previously uploaded file inside uploads/images or uploads/docs.
+ * Uses path.basename to prevent path traversal.
+ */
+function unlinkUploadedFile(fileUrl) {
+  if (!fileUrl || typeof fileUrl !== 'string') return;
+
+  let targetDir = null;
+  if (fileUrl.startsWith('/uploads/images/')) {
+    targetDir = IMAGES_DIR;
+  } else if (fileUrl.startsWith('/uploads/docs/')) {
+    targetDir = DOCS_DIR;
+  }
+  if (!targetDir) return;
+
+  const safeName = path.basename(fileUrl);
+  if (!safeName || safeName === '.' || safeName === '..') return;
+
+  const filePath = path.join(targetDir, safeName);
+  fs.promises.unlink(filePath).catch(() => {});
+}
 
 /**
  * Compresses an image buffer to WebP under 150KB using sharp.
@@ -64,6 +143,10 @@ async function processUploadedMedia(req, res, next) {
   }
 
   try {
+    if (!hasValidMagicBytes(req.file.buffer, req.file.mimetype)) {
+      return res.status(400).json({ error: 'Uploaded file content does not match its declared file type.' });
+    }
+
     const id = crypto.randomBytes(8).toString('hex');
     const stamp = Date.now();
 
@@ -90,10 +173,11 @@ async function processUploadedMedia(req, res, next) {
 }
 
 /**
- * Multer wrapper that handles single('file') errors cleanly as 400 JSON.
+ * Multer wrapper that handles single(fieldName) errors cleanly as 400 JSON.
  */
-function handleSingleFile(fieldName = 'file') {
-  const single = upload.single(fieldName);
+function handleSingleFile(fieldName = 'file', options = {}) {
+  const maxFileSize = options.maxFileSize || DEFAULT_MAX_FILE_SIZE;
+  const single = createUploader(maxFileSize).single(fieldName);
   return (req, res, next) => {
     single(req, res, (err) => {
       if (err) {
@@ -107,4 +191,6 @@ function handleSingleFile(fieldName = 'file') {
 module.exports = {
   handleSingleFile,
   compressImageToWebP,
+  hasValidMagicBytes,
+  unlinkUploadedFile,
 };

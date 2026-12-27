@@ -8,23 +8,32 @@ export default function ContactUsTab({ asPageHeading = true }) {
   const [grievCat, setGrievCat] = useState('SAFETY');
   const [grievMsg, setGrievMsg] = useState('');
   const [grievStatus, setGrievStatus] = useState('');
+  const [grievIsError, setGrievIsError] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setGrievStatus('');
+    setGrievIsError(false);
+    setSubmitting(true);
     try {
       await apiRequest('/api/public/grievances', {
         method: 'POST',
         body: JSON.stringify({ category: grievCat, message: grievMsg }),
       });
       setGrievMsg('');
+      setGrievIsError(false);
       setGrievStatus(
         lang === 'hi'
           ? 'आपका संदेश गोपनीय रूप से प्राचार्य डेस्क को भेज दिया गया है।'
           : 'Your feedback was submitted anonymously to the Principal desk.'
       );
     } catch (err) {
+      setGrievIsError(true);
       setGrievStatus(err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -66,15 +75,25 @@ export default function ContactUsTab({ asPageHeading = true }) {
 
         {/* Google Map */}
         <div className="card">
-          <h3 style={{ marginTop: 0, color: 'var(--primary)' }}>
-            📍 {t('footerLocation')}
-          </h3>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.75rem' }}>
+            <h3 style={{ margin: 0, color: 'var(--primary)' }}>
+              📍 {t('footerLocation')}
+            </h3>
+            <a
+              href="https://www.google.com/maps/search/?api=1&query=PM+SHRI+Government+Girls+Higher+Secondary+School+Dabra+Madhya+Pradesh"
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn-outline btn-sm"
+            >
+              {lang === 'hi' ? 'Google Maps में खोलें ↗' : 'Open in Google Maps ↗'}
+            </a>
+          </div>
           <iframe
             title="PM SHRI GGHS Dabra Location Map"
             src="https://www.google.com/maps?q=Dabra,Gwalior,Madhya+Pradesh&output=embed"
             width="100%"
             height="270"
-            style={{ border: 0, borderRadius: '10px' }}
+            style={{ border: 0, borderRadius: '10px', background: 'var(--surface-muted)' }}
             loading="lazy"
           />
         </div>
@@ -87,17 +106,18 @@ export default function ContactUsTab({ asPageHeading = true }) {
         </h3>
         <form onSubmit={handleSubmit} style={{ maxWidth: '680px' }}>
           <div className="form-group">
-            <label className="form-label">{lang === 'hi' ? 'विषय श्रेणी' : 'Category'}</label>
-            <select className="form-control" value={grievCat} onChange={(e) => setGrievCat(e.target.value)}>
-              <option value="SAFETY">Safety / सुरक्षा</option>
-              <option value="ACADEMIC">Academic / शैक्षणिक</option>
-              <option value="FACILITY">Facility / विद्यालय सुविधा</option>
-              <option value="SUGGESTION">Suggestion / सुझाव</option>
+            <label htmlFor="contact-griev-cat" className="form-label">{lang === 'hi' ? 'विषय श्रेणी' : 'Category'}</label>
+            <select id="contact-griev-cat" className="form-control" value={grievCat} onChange={(e) => setGrievCat(e.target.value)}>
+              <option value="SAFETY">{lang === 'hi' ? 'सुरक्षा' : 'Safety'}</option>
+              <option value="ACADEMIC">{lang === 'hi' ? 'शैक्षणिक' : 'Academic'}</option>
+              <option value="FACILITY">{lang === 'hi' ? 'विद्यालय सुविधा' : 'Facility'}</option>
+              <option value="SUGGESTION">{lang === 'hi' ? 'सुझाव' : 'Suggestion'}</option>
             </select>
           </div>
           <div className="form-group">
-            <label className="form-label">{lang === 'hi' ? 'आपका संदेश *' : 'Your Message *'}</label>
+            <label htmlFor="contact-griev-msg" className="form-label">{lang === 'hi' ? 'आपका संदेश *' : 'Your Message *'}</label>
             <textarea
+              id="contact-griev-msg"
               className="form-control"
               rows={3}
               required
@@ -105,9 +125,22 @@ export default function ContactUsTab({ asPageHeading = true }) {
               onChange={(e) => setGrievMsg(e.target.value)}
             />
           </div>
-          {grievStatus && <p style={{ color: 'var(--success)', fontWeight: 600 }}>{grievStatus}</p>}
-          <button type="submit" className="btn btn-primary">
-            {lang === 'hi' ? 'गोपनीय रूप से भेजें' : 'Submit Anonymously'}
+          {grievStatus && (
+            <p
+              role={grievIsError ? 'alert' : 'status'}
+              style={{ color: grievIsError ? 'var(--danger)' : 'var(--success)', fontWeight: 600 }}
+            >
+              {grievStatus}
+            </p>
+          )}
+          <button type="submit" className="btn btn-primary" disabled={submitting}>
+            {submitting
+              ? lang === 'hi'
+                ? 'भेजा जा रहा है...'
+                : 'Submitting...'
+              : lang === 'hi'
+              ? 'गोपनीय रूप से भेजें'
+              : 'Submit Anonymously'}
           </button>
         </form>
       </div>

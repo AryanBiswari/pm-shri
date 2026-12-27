@@ -1,13 +1,22 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const rateLimit = require('express-rate-limit');
 const pool = require('../db/pool');
 const { verifyToken } = require('../middleware/auth');
+const { JWT_SECRET } = require('../config/jwt');
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'pmshri_dabra_23040120104_secret';
 
-router.post('/login', async (req, res) => {
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many login attempts. Please try again after 15 minutes.' },
+});
+
+router.post('/login', loginLimiter, async (req, res) => {
   try {
     const { email, password } = req.body || {};
     if (!email || !password) {
@@ -15,7 +24,7 @@ router.post('/login', async (req, res) => {
     }
 
     const { rows } = await pool.query(
-      'SELECT id, name, email, password_hash, role, subject, is_epatrika_editor, is_staff_editor, active FROM users WHERE LOWER(email) = LOWER($1)',
+      'SELECT id, name, email, password_hash, role, subject, is_epatrika_editor, is_staff_editor, is_magazine_editor, active FROM users WHERE LOWER(email) = LOWER($1)',
       [email.trim()]
     );
 
@@ -45,6 +54,7 @@ router.post('/login', async (req, res) => {
         subject: user.subject,
         is_epatrika_editor: user.is_epatrika_editor,
         is_staff_editor: user.is_staff_editor,
+        is_magazine_editor: user.is_magazine_editor,
       },
     });
   } catch (err) {

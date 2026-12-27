@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { downloadNoticeWhatsAppCard } from '../../utils/whatsappCard';
+import { NOTICE_LABELS, getLabel } from '../../utils/labels';
 
 const CATEGORIES = [
   { key: 'ALL', labelKey: 'tabAll' },
@@ -115,7 +116,7 @@ export default function PrincipalAndNotices({ notices = [], asPageHeading = fals
                 <article key={notice.id} className="notice-item">
                   <div className="notice-meta">
                     <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-                      <span className="badge badge-info">{notice.category}</span>
+                      <span className="badge badge-info">{getLabel(NOTICE_LABELS, notice.category, lang)}</span>
                       {notice.is_urgent && (
                         <span className="badge badge-urgent">{t('urgentLabel')}</span>
                       )}

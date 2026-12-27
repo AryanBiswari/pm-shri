@@ -1,7 +1,11 @@
 const path = require('path');
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 require('dotenv').config();
+
+// Fail fast on startup if JWT_SECRET is missing or weak in production
+require('./config/jwt');
 
 const pool = require('./db/pool');
 const { ensureSchema } = require('./db/ensureSchema');
@@ -13,6 +17,11 @@ const seoRoutes = require('./routes/seo');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
 app.use(
   cors({
     origin: process.env.CLIENT_ORIGIN || 'http://localhost:3000',

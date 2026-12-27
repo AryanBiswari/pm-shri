@@ -2,8 +2,14 @@ export const SITE_URL = (process.env.REACT_APP_SITE_URL || 'https://pmshrigirlsd
 export const DEFAULT_OG_IMAGE = `${SITE_URL}/assets/hero-campus.jpg`;
 
 export const SCHOOL_IDENTITY = {
-  name: 'PM SHRI Govt Girls High School, Dabra',
-  alternateName: 'पीएम श्री शासकीय कन्या उच्च विद्यालय डबरा',
+  name: 'PM SHRI Govt Girls Higher Secondary School, Dabra',
+  alternateName: [
+    'PM SHRI GGHS Dabra',
+    'PM SHRI GHSS Dabra',
+    'PM SHRI Girls Dabra',
+    'PM SHRI Govt Girls High School Dabra',
+    'पीएम श्री शासकीय कन्या उच्चतर माध्यमिक विद्यालय डबरा',
+  ],
   udise: '23040120104',
   sansthaCode: '141010',
   email: 'principal@pmshridabra.edu.in',
@@ -25,15 +31,15 @@ export const PAGE_SEO = {
     path: '/',
     image: '/assets/hero-campus.jpg',
     en: {
-      title: 'PM SHRI Govt Girls High School Dabra | UDISE+ 23040120104 | Gwalior, MP',
+      title: 'PM SHRI GGHS Dabra | Govt Girls Higher Secondary School Dabra | UDISE+ 23040120104',
       description:
-        'Official website of PM SHRI Govt Girls High School Dabra (UDISE+ 23040120104), Dabra, Gwalior district, Madhya Pradesh. Explore academics, NEP 2020 labs, scholarships, notices, admissions & digital magazine.',
+        'Official website of PM SHRI GGHS Dabra (PM SHRI Govt Girls Higher Secondary School, Dabra / PM SHRI GHSS Dabra / PM SHRI Girls Dabra), UDISE+ 23040120104, Gwalior, Madhya Pradesh. Explore academics, NEP 2020 labs, scholarships, notices, admissions & digital magazine.',
       breadcrumb: 'Home',
     },
     hi: {
-      title: 'पीएम श्री शासकीय कन्या उच्च विद्यालय डबरा | UDISE+ 23040120104 | ग्वालियर, म.प्र.',
+      title: 'पीएम श्री शासकीय कन्या उच्चतर माध्यमिक विद्यालय डबरा | PM SHRI GGHS Dabra | UDISE+ 23040120104',
       description:
-        'पीएम श्री शासकीय कन्या उच्च विद्यालय डबरा (यूडाइस+ कोड 23040120104), जिला ग्वालियर, मध्य प्रदेश की आधिकारिक वेबसाइट। प्रवेश, सूचनाएं, छात्रवृत्ति, एनईपी 2020 लैब, शैक्षणिक विवरण एवं छात्रा ई-पत्रिका।',
+        'पीएम श्री शासकीय कन्या उच्चतर माध्यमिक विद्यालय डबरा (PM SHRI GGHS / GHSS Dabra, यूडाइस+ कोड 23040120104), जिला ग्वालियर, मध्य प्रदेश की आधिकारिक वेबसाइट। प्रवेश, सूचनाएं, छात्रवृत्ति, एनईपी 2020 लैब, शैक्षणिक विवरण एवं छात्रा ई-पत्रिका।',
       breadcrumb: 'होम',
     },
   },

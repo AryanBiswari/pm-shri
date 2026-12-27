@@ -17,6 +17,7 @@ import StatsStrip from '../components/public/StatsStrip';
 import PrincipalAndNotices from '../components/public/PrincipalAndNotices';
 import PillarsBento from '../components/public/PillarsBento';
 import TalentSpotlight from '../components/public/TalentSpotlight';
+import DigitalMagazineReader from '../components/public/DigitalMagazineReader';
 import SelfServiceDock from '../components/public/SelfServiceDock';
 import GalleryAndFooter from '../components/public/GalleryAndFooter';
 import AboutUsTab from '../components/public/AboutUsTab';
@@ -51,13 +52,32 @@ export default function HomePage({ pageKey = 'home' }) {
   });
   const [error, setError] = useState('');
 
-  // Support legacy hash links like /#about or /#infrastructure
+  // Support legacy hash links like /#about or /#infrastructure, and /notices?id= deep links
   useEffect(() => {
     const hash = (window.location.hash || '').replace('#', '').toLowerCase();
+    const pathname = (window.location.pathname || '').toLowerCase();
+    const params = new URLSearchParams(window.location.search);
+
     if (pageKey === 'home' && hash && TAB_TO_PATH[hash] && hash !== 'home') {
       navigate(TAB_TO_PATH[hash], { replace: true });
+      return;
     }
-  }, [pageKey, navigate]);
+
+    if (
+      pageKey === 'home' &&
+      (pathname === '/notices' || hash === 'notices' || hash === 'notice-board' || params.has('id'))
+    ) {
+      const timer = window.setTimeout(() => {
+        const noticeSection = document.getElementById('notice-board');
+        if (noticeSection) {
+          noticeSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 150);
+      return () => window.clearTimeout(timer);
+    }
+
+    return undefined;
+  }, [pageKey, navigate, data.notices]);
 
   useEffect(() => {
     apiRequest('/api/public/home')
@@ -65,16 +85,19 @@ export default function HomePage({ pageKey = 'home' }) {
       .catch((err) => setError(err.message));
   }, []);
 
-  // Scroll-reveal observer for smooth entrance animations
+  // Scroll-reveal observer for smooth entrance animations (with MutationObserver + safety fallback)
   useEffect(() => {
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const targets = document.querySelectorAll('.reveal, .reveal-scale');
-    if (!targets.length) return undefined;
+    const selector = '.reveal, .reveal-scale';
+
+    const revealAll = () => {
+      document.querySelectorAll(selector).forEach((el) => el.classList.add('is-visible'));
+    };
 
     if (prefersReduced || typeof IntersectionObserver === 'undefined') {
-      targets.forEach((el) => el.classList.add('is-visible'));
+      revealAll();
       return undefined;
     }
 
@@ -87,11 +110,55 @@ export default function HomePage({ pageKey = 'home' }) {
           }
         });
       },
-      { threshold: 0.12, rootMargin: '0px 0px -32px 0px' }
+      { threshold: 0.01, rootMargin: '0px 0px 40px 0px' }
     );
 
-    targets.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    const observePending = (root = document) => {
+      root.querySelectorAll?.(selector).forEach((el) => {
+        if (!el.classList.contains('is-visible')) {
+          observer.observe(el);
+        }
+      });
+    };
+
+    observePending();
+
+    let mutationObserver;
+    if (typeof MutationObserver !== 'undefined') {
+      mutationObserver = new MutationObserver((mutations) => {
+        mutations.forEach((mutation) => {
+          mutation.addedNodes.forEach((node) => {
+            if (node.nodeType !== 1) return;
+            if (node.matches?.(selector) && !node.classList.contains('is-visible')) {
+              observer.observe(node);
+            }
+            observePending(node);
+          });
+        });
+      });
+      mutationObserver.observe(document.body, { childList: true, subtree: true });
+    }
+
+    // Safety fallback so visible sections never remain stuck at opacity: 0
+    const fallbackTimer = window.setTimeout(() => {
+      document.querySelectorAll(selector).forEach((el) => {
+        if (el.classList.contains('is-visible')) return;
+        const rect = el.getBoundingClientRect();
+        if (rect.top < window.innerHeight + 120) {
+          el.classList.add('is-visible');
+          observer.unobserve(el);
+        }
+      });
+    }, 900);
+
+    const hardFallbackTimer = window.setTimeout(revealAll, 2000);
+
+    return () => {
+      observer.disconnect();
+      mutationObserver?.disconnect();
+      window.clearTimeout(fallbackTimer);
+      window.clearTimeout(hardFallbackTimer);
+    };
   }, [pageKey, data]);
 
   const handleSelectTab = (tabKey) => {
@@ -177,7 +244,7 @@ export default function HomePage({ pageKey = 'home' }) {
             <HeroAndTicker urgentNotices={data.urgentTicker} onNavigateTab={handleSelectTab} />
             <StatsStrip stats={data.stats} />
             <PrincipalAndNotices notices={data.notices} />
-            <TalentSpotlight toppers={data.toppers} epatrika={data.epatrikaHighlights} />
+            <TalentSpotlight toppers={data.toppers} epatrika={data.epatrikaHighlights} showMagazineLink />
           </>
         )}
 
@@ -188,7 +255,10 @@ export default function HomePage({ pageKey = 'home' }) {
         {pageKey === 'nep-labs' && <PillarsBento asPageHeading />}
 
         {pageKey === 'digital-magazine' && (
-          <TalentSpotlight toppers={data.toppers} epatrika={data.epatrikaHighlights} asPageHeading />
+          <>
+            <DigitalMagazineReader asPageHeading />
+            <TalentSpotlight toppers={data.toppers} epatrika={data.epatrikaHighlights} />
+          </>
         )}
 
         {pageKey === 'scholarships' && <SelfServiceDock defaultTool="scholarship" asPageHeading />}

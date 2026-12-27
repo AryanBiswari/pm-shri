@@ -65,12 +65,27 @@ const TOPIC_RULES = [
   },
 ];
 
+const ASCII_KEYWORD_RE = /^[\x20-\x7E]+$/;
+
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function matchesKeyword(normalizedQuery, keyword) {
+  const kw = keyword.toLowerCase();
+  if (ASCII_KEYWORD_RE.test(kw)) {
+    const pattern = new RegExp(`\\b${escapeRegExp(kw)}\\b`, 'i');
+    return pattern.test(normalizedQuery);
+  }
+  return normalizedQuery.includes(kw);
+}
+
 function detectTopic(query) {
   const normalized = query.toLowerCase().trim();
   if (!normalized) return null;
 
   for (const rule of TOPIC_RULES) {
-    if (rule.keywords.some((kw) => normalized.includes(kw))) {
+    if (rule.keywords.some((kw) => matchesKeyword(normalized, kw))) {
       return rule.key;
     }
   }
@@ -357,7 +372,11 @@ export default function SchoolChatbot({ notices = [], toppers = [], onNavigateTa
         >
           <header className="chatbot-header">
             <div className="chatbot-header-info">
-              <div className="chatbot-avatar" aria-hidden="true">🎓</div>
+              <div className="chatbot-avatar" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M22 10 12 5 2 10l10 5 10-5z" /><path d="M6 12v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5" />
+                </svg>
+              </div>
               <div>
                 <div className="chatbot-title">
                   {lang === 'hi' ? 'पीएम श्री सहायता बॉट' : 'PM SHRI Help Bot'}
@@ -457,12 +476,20 @@ export default function SchoolChatbot({ notices = [], toppers = [], onNavigateTa
         className="chatbot-fab"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
-        aria-label={lang === 'hi' ? 'सहायता चैटबॉट खोलें' : 'Open help chatbot'}
+        aria-label={lang === 'hi' ? 'सहायता चैटबॉट खोलें' : 'Open help assistant'}
       >
         <span className="chatbot-fab-icon" aria-hidden="true">
-          {isOpen ? '✕' : '💬'}
+          {isOpen ? (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          ) : (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+          )}
         </span>
-        <span>{lang === 'hi' ? (isOpen ? 'बंद करें' : 'सहायता') : isOpen ? 'Close' : 'Ask Help'}</span>
+        <span className="chatbot-fab-label">{lang === 'hi' ? (isOpen ? 'बंद करें' : 'सहायता') : isOpen ? 'Close' : 'Need Help?'}</span>
       </button>
     </div>
   );

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { apiRequest } from '../../utils/api';
+import { GALLERY_LABELS, SQAF_PILLAR_LABELS, getLabel } from '../../utils/labels';
 import Tilt3D from '../common/Tilt3D';
 
 const ALBUM_TABS = [
@@ -19,7 +20,8 @@ export default function GalleryAndFooter({ gallery = [], showAlbum = true, showF
   const [showSqafModal, setShowSqafModal] = useState(false);
   const [sqafDocs, setSqafDocs] = useState([]);
   const [albumFilter, setAlbumFilter] = useState('ALL');
-  const AlbumHeadingTag = asPageHeading ? 'h1' : 'h2';
+  const FacultyWallHeadingTag = asPageHeading && showFacultyWall ? 'h1' : 'h2';
+  const AlbumHeadingTag = asPageHeading && !showFacultyWall ? 'h1' : 'h2';
 
   useEffect(() => {
     if (!lightboxItem && !showSqafModal) return undefined;
@@ -65,9 +67,9 @@ export default function GalleryAndFooter({ gallery = [], showAlbum = true, showF
               <span className="badge badge-info" style={{ marginBottom: '0.5rem' }}>
                 {lang === 'hi' ? 'स्थापना वर्ष 1962 • संस्था कोड 141010' : 'Est. 1962 • Institution Code 141010'}
               </span>
-              <h2 className="section-title" style={{ marginTop: 0 }}>
+              <FacultyWallHeadingTag className="section-title" style={{ marginTop: 0 }}>
                 {lang === 'hi' ? 'हमारा समर्पित शिक्षक परिवार एवं परिसर' : 'Our Dedicated Faculty & Heritage Campus'}
-              </h2>
+              </FacultyWallHeadingTag>
               <p className="section-subtitle" style={{ marginBottom: '0.65rem' }}>
                 {lang === 'hi'
                   ? 'वर्ष 1962 में स्थापित पीएम श्री शासकीय कन्या उच्चतर माध्यमिक विद्यालय, डबरा (यूडाइस+ कोड: 23040120104) विगत छह दशकों से डबरा एवं आसपास के ग्रामीण अंचलों की बालिकाओं को गरिमामय व गुणवत्तापूर्ण शिक्षा प्रदान कर रहा है।'
@@ -164,7 +166,7 @@ export default function GalleryAndFooter({ gallery = [], showAlbum = true, showF
               <img src={item.image_url} alt={pick(item, 'event_title')} loading="lazy" />
               <div className="gallery-caption">
                 <span className="badge badge-info" style={{ marginBottom: '0.35rem' }}>
-                  {item.category}
+                  {getLabel(GALLERY_LABELS, item.category, lang)}
                 </span>
                 <div>{pick(item, 'event_title')}</div>
               </div>
@@ -233,7 +235,7 @@ export default function GalleryAndFooter({ gallery = [], showAlbum = true, showF
                 {sqafDocs.map((doc) => (
                   <div key={doc.id} className="notice-item">
                     <div className="notice-meta">
-                      <span className="badge badge-info">{doc.pillar}</span>
+                      <span className="badge badge-info">{getLabel(SQAF_PILLAR_LABELS, doc.pillar, lang)}</span>
                       <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                         {doc.academic_year}
                       </span>
@@ -282,13 +284,23 @@ export default function GalleryAndFooter({ gallery = [], showAlbum = true, showF
           </div>
 
           <div>
-            <h4 style={{ marginTop: 0, color: '#fde68a' }}>{t('footerLocation')}</h4>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.5rem' }}>
+              <h4 style={{ margin: 0, color: '#fde68a' }}>{t('footerLocation')}</h4>
+              <a
+                href="https://www.google.com/maps/search/?api=1&query=PM+SHRI+Government+Girls+Higher+Secondary+School+Dabra+Madhya+Pradesh"
+                target="_blank"
+                rel="noreferrer"
+                style={{ fontSize: '0.82rem', fontWeight: 600 }}
+              >
+                {lang === 'hi' ? 'Google Maps में खोलें ↗' : 'Open in Google Maps ↗'}
+              </a>
+            </div>
             <iframe
               title="Dabra Madhya Pradesh Map"
               src="https://www.google.com/maps?q=Dabra,Madhya+Pradesh&output=embed"
               width="100%"
               height="200"
-              style={{ border: 0, borderRadius: '8px' }}
+              style={{ border: 0, borderRadius: '8px', background: '#2f151c' }}
               loading="lazy"
             />
           </div>

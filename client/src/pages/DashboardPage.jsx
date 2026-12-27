@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Navigate, Link, useNavigate } from 'react-router-dom';
 import '../styles/dashboard.css';
 import { useLanguage } from '../context/LanguageContext';
-import { getStoredUser, clearAuthSession } from '../utils/api';
+import { apiRequest, getAuthToken, getStoredUser, clearAuthSession, setAuthSession } from '../utils/api';
 import OverviewPanel from '../components/admin/OverviewPanel';
 import ProxyManager from '../components/admin/ProxyManager';
 import SqafVault from '../components/admin/SqafVault';
@@ -14,14 +14,64 @@ import UserManager from '../components/admin/UserManager';
 import StaffDirectoryManager from '../components/admin/StaffDirectoryManager';
 import MyTimetablePanel from '../components/admin/MyTimetablePanel';
 import TimetableManager from '../components/admin/TimetableManager';
+import MagazineManager from '../components/admin/MagazineManager';
 import SeoHead from '../components/common/SeoHead';
 
 export default function DashboardPage() {
   const { lang, toggleLanguage, theme, toggleTheme } = useLanguage();
   const navigate = useNavigate();
-  const user = getStoredUser();
-  const [activeTab, setActiveTab] = useState('overview');
+  const [user, setUser] = useState(() => getStoredUser());
+  const [verifying, setVerifying] = useState(true);
+  const [activeTab, setActiveTab] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('tab') || 'overview';
+  });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    const token = getAuthToken();
+    if (!token) {
+      clearAuthSession();
+      setUser(null);
+      setVerifying(false);
+      navigate('/login', { replace: true });
+      return undefined;
+    }
+
+    let cancelled = false;
+    apiRequest('/api/auth/me')
+      .then((res) => {
+        if (cancelled) return;
+        const verifiedUser = res?.user || res;
+        if (!verifiedUser || !verifiedUser.role) {
+          throw new Error('Invalid session');
+        }
+        setAuthSession(token, verifiedUser);
+        setUser(verifiedUser);
+        setVerifying(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        clearAuthSession();
+        setUser(null);
+        setVerifying(false);
+        navigate('/login', { replace: true });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate]);
+
+  if (verifying) {
+    return (
+      <div className="container section" style={{ textAlign: 'center', padding: '4rem 1rem' }}>
+        <p style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
+          {lang === 'hi' ? 'सत्र सत्यापित हो रहा है...' : 'Verifying session...'}
+        </p>
+      </div>
+    );
+  }
 
   if (!user) {
     return <Navigate to="/login" replace />;
@@ -31,11 +81,13 @@ export default function DashboardPage() {
   const isPrincipalOrVP = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role);
   const canModerateEpatrika = isPrincipalOrVP || user.is_epatrika_editor;
   const canEditStaff = isAdmin || Boolean(user.is_staff_editor);
+  const canEditMagazine = isAdmin || Boolean(user.is_magazine_editor);
   const canAccessIct = isPrincipalOrVP || user.role === 'COMPUTER_OPERATOR' || /ict|computer/i.test(user.subject || '');
 
   const navItems = [
     { key: 'overview', icon: '📊', labelEn: 'Overview', labelHi: 'अवलोकन', visible: true },
     { key: 'users', icon: '👥', labelEn: 'User Management', labelHi: 'उपयोगकर्ता प्रबंधन', visible: isAdmin },
+    { key: 'magazine', icon: '📖', labelEn: 'Magazine & Powers', labelHi: 'पत्रिका व अधिकार', visible: canEditMagazine },
     { key: 'staff-directory', icon: '👨‍🏫', labelEn: 'Staff Directory', labelHi: 'स्टाफ़ सूची प्रबंधन', visible: canEditStaff },
     { key: 'proxy', icon: '🔄', labelEn: 'Smart Proxy Manager', labelHi: 'स्मार्ट प्रॉक्सी', visible: isPrincipalOrVP },
     { key: 'timetable-manager', icon: '📅', labelEn: 'Timetable Manager', labelHi: 'समय-सारणी प्रबंधन', visible: isPrincipalOrVP },
@@ -158,6 +210,7 @@ export default function DashboardPage() {
         <main className="admin-content">
           {activeTab === 'overview' && <OverviewPanel user={user} onNavigate={setActiveTab} />}
           {activeTab === 'users' && isAdmin && <UserManager currentUser={user} />}
+          {activeTab === 'magazine' && canEditMagazine && <MagazineManager currentUser={user} />}
           {activeTab === 'staff-directory' && canEditStaff && <StaffDirectoryManager currentUser={user} />}
           {activeTab === 'proxy' && isPrincipalOrVP && <ProxyManager />}
           {activeTab === 'timetable-manager' && isPrincipalOrVP && <TimetableManager />}

@@ -35,8 +35,29 @@
 }
 
 .chatbot-fab-icon {
-  font-size: 1.15rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   line-height: 1;
+}
+
+@media (max-width: 480px) {
+  .chatbot-root {
+    right: 12px;
+    bottom: 16px;
+  }
+
+  .chatbot-fab {
+    padding: 0.62rem;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    box-shadow: 0 8px 20px rgba(92, 20, 30, 0.28);
+  }
+
+  .chatbot-fab-label {
+    display: none;
+  }
 }
 
 .chatbot-panel {
@@ -295,12 +316,12 @@
 @media (max-width: 520px) {
   .chatbot-root {
     right: 12px;
-    bottom: 12px;
+    bottom: 16px;
   }
 
   .chatbot-panel {
     right: 12px;
-    bottom: 68px;
+    bottom: 72px;
     width: calc(100vw - 24px);
     height: min(72vh, 520px);
   }

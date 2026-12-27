@@ -10,7 +10,6 @@ const STATIC_PUBLIC_ROUTES = [
   { path: '/nep-labs', changefreq: 'monthly', priority: '0.8' },
   { path: '/digital-magazine', changefreq: 'weekly', priority: '0.8' },
   { path: '/scholarships', changefreq: 'weekly', priority: '0.9' },
-  { path: '/notices', changefreq: 'daily', priority: '0.9' },
   { path: '/gallery', changefreq: 'weekly', priority: '0.7' },
   { path: '/admissions', changefreq: 'weekly', priority: '0.9' },
   { path: '/contact', changefreq: 'monthly', priority: '0.8' },

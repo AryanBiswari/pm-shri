@@ -66,31 +66,33 @@ export default function HeroAndTicker({ urgentNotices = [], onNavigateTab }) {
                 className="btn btn-hero-light"
                 onClick={() => onNavigateTab && onNavigateTab('admissions')}
               >
-                {t('ctaSchemes')}
+                <span>{t('ctaSchemes')}</span>
+                <span className="cta-pill-tag">{lang === 'hi' ? '2026–27' : '2026–27 Open'}</span>
               </button>
               <button
                 type="button"
                 className="btn btn-hero-ghost"
                 onClick={scrollToNoticeBoard}
               >
-                {t('ctaNotices')}
+                <span>{t('ctaNotices')}</span>
+                {urgentNotices.length > 0 && (
+                  <span className="cta-live-count">{urgentNotices.length}</span>
+                )}
               </button>
               <button
                 type="button"
-                className="btn btn-hero-ghost"
+                className="btn btn-hero-link"
                 onClick={() => onNavigateTab && onNavigateTab('academics')}
               >
-                {lang === 'hi' ? 'स्टाफ़ व समय-सारणी' : 'Staff & Timetable'}
+                <span>{lang === 'hi' ? 'स्टाफ़ व समय-सारणी' : 'Staff & Timetable'}</span>
+                <span aria-hidden="true">→</span>
               </button>
             </div>
           </div>
 
           {/* Interactive 3D Campus Photo Slider */}
-          <div>
-            <Tilt3D className="hero-visual-card" maxTilt={7} scale={1.02}>
-              <span className="hero-float-chip chip-top" aria-hidden="true">
-                ✦ UDISE+ 23040120104
-              </span>
+          <div className="hero-slider-wrap">
+            <Tilt3D className="hero-visual-card" maxTilt={6} scale={1.015}>
               <div className="hero-3d-layer">
                 <img
                   key={currentSlide.src}
@@ -98,10 +100,13 @@ export default function HeroAndTicker({ urgentNotices = [], onNavigateTab }) {
                   src={currentSlide.src}
                   alt={lang === 'hi' ? currentSlide.caption_hi : currentSlide.caption_en}
                 />
+                <div className="hero-caption-pill">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M22 10 12 5 2 10l10 5 10-5z" /><path d="M6 12v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5" />
+                  </svg>
+                  <span>{lang === 'hi' ? currentSlide.caption_hi : currentSlide.caption_en}</span>
+                </div>
               </div>
-              <span className="hero-float-chip chip-bottom" aria-hidden="true">
-                🎓 {lang === 'hi' ? currentSlide.caption_hi : currentSlide.caption_en}
-              </span>
             </Tilt3D>
 
             <div className="slider-controls">
@@ -111,7 +116,9 @@ export default function HeroAndTicker({ urgentNotices = [], onNavigateTab }) {
                 aria-label="Previous slide"
                 onClick={() => setSlideIdx((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
               >
-                ‹
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
               </button>
               <div className="slider-dots">
                 {HERO_SLIDES.map((s, idx) => (
@@ -119,6 +126,7 @@ export default function HeroAndTicker({ urgentNotices = [], onNavigateTab }) {
                     key={s.src}
                     type="button"
                     aria-label={`Slide ${idx + 1}`}
+                    aria-current={idx === slideIdx ? 'true' : undefined}
                     className={`slider-dot ${idx === slideIdx ? 'active' : ''}`}
                     onClick={() => setSlideIdx(idx)}
                   />
@@ -130,7 +138,9 @@ export default function HeroAndTicker({ urgentNotices = [], onNavigateTab }) {
                 aria-label="Next slide"
                 onClick={() => setSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length)}
               >
-                ›
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
               </button>
             </div>
           </div>
