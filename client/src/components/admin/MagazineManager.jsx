@@ -85,7 +85,7 @@ function ImageField({ label, value, onChange, onUpload, uploading }) {
 export default function MagazineManager({ currentUser }) {
   const { lang } = useLanguage();
   const navigate = useNavigate();
-  const isSuperAdmin = currentUser?.role === 'ADMIN';
+  const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
 
   const [activeTab, setActiveTab] = useState('meta');
   const [content, setContent] = useState(DEFAULT_MAGAZINE_CONTENT);
@@ -309,7 +309,7 @@ export default function MagazineManager({ currentUser }) {
   };
 
   const eligibleStaff = staff.filter((s) => Number(s.id) !== Number(currentUser?.id));
-  const currentEditors = staff.filter((s) => s.is_magazine_editor || s.role === 'ADMIN');
+  const currentEditors = staff.filter((s) => s.is_magazine_editor || s.role === 'SUPER_ADMIN');
 
   if (loading) {
     return <div className="card">{lang === 'hi' ? 'पत्रिका एडिटर लोड हो रहा है...' : 'Loading Magazine Editor...'}</div>;
@@ -326,7 +326,7 @@ export default function MagazineManager({ currentUser }) {
           <p style={{ margin: '0.2rem 0 0', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
             {isSuperAdmin
               ? (lang === 'hi' ? 'Super Admin पूर्ण नियंत्रण — सभी 12 पृष्ठ संपादित करें व अधिकार सौंपें।' : 'Super Admin full control — edit all 12 pages and transfer authority.')
-              : (lang === 'hi' ? 'हस्तांतरित पत्रिका संपादन अधिकार — आप सभी 12 पृष्ठ संपादित व हस्तांतरित कर सकते हैं।' : 'Delegated Magazine Editor access — edit all 12 pages or hand over editing rights.')}
+              : (lang === 'hi' ? 'डिजिटल पत्रिका संपादन अधिकार — आप सभी 12 पृष्ठ संपादित कर सकते हैं।' : 'Digital Magazine editor access — edit all 12 pages and upload images.')}
             {updatedMeta.updatedAt && (
               <> • {lang === 'hi' ? 'अंतिम अपडेट:' : 'Last saved:'} {new Date(updatedMeta.updatedAt).toLocaleString('en-IN')}</>
             )}
@@ -362,7 +362,7 @@ export default function MagazineManager({ currentUser }) {
 
       {/* Sub-navigation Tabs */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-        {SECTION_TABS.map((t) => (
+        {SECTION_TABS.filter((t) => t.key !== 'powers' || isSuperAdmin).map((t) => (
           <button
             key={t.key}
             type="button"
@@ -659,7 +659,7 @@ export default function MagazineManager({ currentUser }) {
           </div>
         )}
 
-        {activeTab === 'powers' && (
+        {activeTab === 'powers' && isSuperAdmin && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             {/* 1. Magazine Editor Power Transfer */}
             <div style={{ padding: '1rem', border: '1px solid var(--border-strong)', borderRadius: '12px' }}>
@@ -678,7 +678,7 @@ export default function MagazineManager({ currentUser }) {
                   {currentEditors.map((ed) => (
                     <span key={ed.id} className="badge badge-info" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.3rem 0.65rem' }}>
                       {ed.name} ({ed.role})
-                      {isSuperAdmin && ed.role !== 'ADMIN' && (
+                      {isSuperAdmin && ed.role !== 'SUPER_ADMIN' && (
                         <button
                           type="button"
                           onClick={() => handleRevokeEditor(ed.id, ed.name)}
@@ -725,8 +725,8 @@ export default function MagazineManager({ currentUser }) {
                 </h3>
                 <p style={{ fontSize: '0.86rem', color: 'var(--text)', marginTop: 0 }}>
                   {lang === 'hi'
-                    ? 'यह कार्य आपके खाते से ADMIN (Super Admin) अधिकार हटाकर चुने गए स्टाफ़ सदस्य को सभी अधिकार सौंप देगा — जिसमें उपयोगकर्ता प्रबंधन, पत्रिका संपादन और आगे अधिकार हस्तांतरित करने की शक्ति शामिल है।'
-                    : 'This atomically transfers your ADMIN (Super Admin) authority — including user management, magazine editing, and the ability to transfer all powers again — to another active staff member. Your password is required to confirm.'}
+                    ? 'यह कार्य आपके खाते से SUPER_ADMIN अधिकार हटाकर चुने गए स्टाफ़ सदस्य को सभी अधिकार सौंप देगा — जिसमें उपयोगकर्ता प्रबंधन, नॉर्मल एडमिन पावर कंट्रोल, पत्रिका संपादन और आगे अधिकार हस्तांतरित करने की शक्ति शामिल है।'
+                    : 'This atomically transfers your SUPER_ADMIN authority — including user management, Normal Admin permission delegation, magazine editing, and the ability to transfer all powers again — to another active staff member. Your password is required to confirm.'}
                 </p>
 
                 <form onSubmit={handleTransferSuperAdmin} className="grid grid-2" style={{ gap: '0.75rem' }}>
@@ -745,6 +745,7 @@ export default function MagazineManager({ currentUser }) {
                   <div>
                     <label className="form-label">{lang === 'hi' ? 'हस्तांतरण के बाद आपका नया पद' : 'Your Fallback Role After Transfer'}</label>
                     <select className="form-control" value={superFallbackRole} onChange={(e) => setSuperFallbackRole(e.target.value)}>
+                      <option value="ADMIN">ADMIN (Normal Admin)</option>
                       <option value="PRINCIPAL">PRINCIPAL</option>
                       <option value="VICE_PRINCIPAL">VICE_PRINCIPAL</option>
                       <option value="TEACHER">TEACHER</option>

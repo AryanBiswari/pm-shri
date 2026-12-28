@@ -1,10 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../../utils/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { hasAdminPermission, isNormalAdmin, isSuperAdmin } from '../../utils/permissions';
 
 export default function IctAssetTracker({ user }) {
   const { lang } = useLanguage();
-  const isPrincipalOrVP = user && ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role);
+  const isPrincipalOrVP = isSuperAdmin(user)
+    || (isNormalAdmin(user)
+      ? hasAdminPermission(user, 'manage_ict')
+      : Boolean(user && ['PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role)));
   const [assets, setAssets] = useState([]);
   const [newAsset, setNewAsset] = useState({
     asset_code: '',

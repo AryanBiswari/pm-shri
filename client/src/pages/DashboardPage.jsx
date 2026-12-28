@@ -3,6 +3,15 @@ import { Navigate, Link, useNavigate } from 'react-router-dom';
 import '../styles/dashboard.css';
 import { useLanguage } from '../context/LanguageContext';
 import { apiRequest, getAuthToken, getStoredUser, clearAuthSession, setAuthSession } from '../utils/api';
+import {
+  ALL_PERMISSION_KEYS,
+  CONTENT_PERMISSION_KEYS,
+  countEnabledPermissions,
+  formatRoleLabel,
+  hasAdminPermission,
+  isNormalAdmin,
+  isSuperAdmin,
+} from '../utils/permissions';
 import OverviewPanel from '../components/admin/OverviewPanel';
 import ProxyManager from '../components/admin/ProxyManager';
 import SqafVault from '../components/admin/SqafVault';
@@ -63,6 +72,58 @@ export default function DashboardPage() {
     };
   }, [navigate]);
 
+  const superAdmin = isSuperAdmin(user);
+  const normalAdmin = isNormalAdmin(user);
+  const isSchoolLead = Boolean(user && ['PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role));
+
+  const canManageUsers = superAdmin;
+  const canEditStaff = superAdmin || (normalAdmin ? hasAdminPermission(user, 'manage_staff') : Boolean(user?.is_staff_editor));
+  const canEditMagazine = superAdmin || (normalAdmin ? hasAdminPermission(user, 'manage_magazine') : Boolean(user?.is_magazine_editor));
+  const canManageProxy = superAdmin || (normalAdmin ? hasAdminPermission(user, 'manage_proxy') : isSchoolLead);
+  const canManageTimetable = superAdmin || (normalAdmin ? hasAdminPermission(user, 'manage_timetable') : isSchoolLead);
+  const canAccessSqaf = superAdmin || (normalAdmin ? hasAdminPermission(user, 'manage_sqaf') : true);
+  const canAccessIct =
+    superAdmin
+    || (normalAdmin
+      ? hasAdminPermission(user, 'manage_ict')
+      : isSchoolLead || user?.role === 'COMPUTER_OPERATOR' || /ict|computer/i.test(user?.subject || ''));
+  const canModerateEpatrika =
+    superAdmin
+    || (normalAdmin
+      ? hasAdminPermission(user, 'manage_epatrika')
+      : isSchoolLead || Boolean(user?.is_epatrika_editor));
+  const canAccessContent =
+    superAdmin
+    || (normalAdmin
+      ? CONTENT_PERMISSION_KEYS.some((k) => hasAdminPermission(user, k))
+      : true);
+  const canAccessGrievances = superAdmin || (normalAdmin ? hasAdminPermission(user, 'manage_grievances') : isSchoolLead);
+  const showMySchedule = !superAdmin && !normalAdmin && !isSchoolLead;
+
+  const navItems = user
+    ? [
+        { key: 'overview', icon: '📊', labelEn: 'Overview', labelHi: 'अवलोकन', visible: true },
+        { key: 'users', icon: '👑', labelEn: 'Admins & Powers', labelHi: 'एडमिन व अधिकार प्रबंधन', visible: canManageUsers },
+        { key: 'magazine', icon: '📖', labelEn: superAdmin ? 'Magazine & Transfer' : 'Digital Magazine', labelHi: superAdmin ? 'पत्रिका व हस्तांतरण' : 'डिजिटल पत्रिका', visible: canEditMagazine },
+        { key: 'staff-directory', icon: '👨‍🏫', labelEn: 'Staff Directory', labelHi: 'स्टाफ़ सूची प्रबंधन', visible: canEditStaff },
+        { key: 'proxy', icon: '🔄', labelEn: 'Smart Proxy Manager', labelHi: 'स्मार्ट प्रॉक्सी', visible: canManageProxy },
+        { key: 'timetable-manager', icon: '📅', labelEn: 'Timetable Manager', labelHi: 'समय-सारणी प्रबंधन', visible: canManageTimetable },
+        { key: 'my-schedule', icon: '🗓️', labelEn: 'My Timetable & Proxies', labelHi: 'मेरी समय-सारणी व प्रॉक्सी', visible: showMySchedule },
+        { key: 'sqaf', icon: '📁', labelEn: 'SQAF / Committee Upload', labelHi: 'SQAF / समिति दस्तावेज़', visible: canAccessSqaf },
+        { key: 'ict', icon: '💻', labelEn: 'ICT & Lab Tracker', labelHi: 'आईसीटी लैब ट्रैकर', visible: canAccessIct },
+        { key: 'epatrika', icon: '✍️', labelEn: 'E-Patrika Queue', labelHi: 'ई-पत्रिका समीक्षा', visible: canModerateEpatrika },
+        { key: 'content', icon: '📢', labelEn: 'Notices, Notes & Gallery', labelHi: 'सूचना, नोट्स व गैलरी', visible: canAccessContent },
+        { key: 'grievances', icon: '🔒', labelEn: 'Grievance Inbox', labelHi: 'गोपनीय शिकायतें', visible: canAccessGrievances },
+      ].filter((item) => item.visible)
+    : [];
+
+  // Safely fall back to overview if the current tab is not permitted for this user
+  useEffect(() => {
+    if (!verifying && user && navItems.length > 0 && !navItems.some((item) => item.key === activeTab)) {
+      setActiveTab('overview');
+    }
+  }, [verifying, user, activeTab, navItems]);
+
   if (verifying) {
     return (
       <div className="container section" style={{ textAlign: 'center', padding: '4rem 1rem' }}>
@@ -77,32 +138,12 @@ export default function DashboardPage() {
     return <Navigate to="/login" replace />;
   }
 
-  const isAdmin = user.role === 'ADMIN';
-  const isPrincipalOrVP = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role);
-  const canModerateEpatrika = isPrincipalOrVP || user.is_epatrika_editor;
-  const canEditStaff = isAdmin || Boolean(user.is_staff_editor);
-  const canEditMagazine = isAdmin || Boolean(user.is_magazine_editor);
-  const canAccessIct = isPrincipalOrVP || user.role === 'COMPUTER_OPERATOR' || /ict|computer/i.test(user.subject || '');
-
-  const navItems = [
-    { key: 'overview', icon: '📊', labelEn: 'Overview', labelHi: 'अवलोकन', visible: true },
-    { key: 'users', icon: '👥', labelEn: 'User Management', labelHi: 'उपयोगकर्ता प्रबंधन', visible: isAdmin },
-    { key: 'magazine', icon: '📖', labelEn: 'Magazine & Powers', labelHi: 'पत्रिका व अधिकार', visible: canEditMagazine },
-    { key: 'staff-directory', icon: '👨‍🏫', labelEn: 'Staff Directory', labelHi: 'स्टाफ़ सूची प्रबंधन', visible: canEditStaff },
-    { key: 'proxy', icon: '🔄', labelEn: 'Smart Proxy Manager', labelHi: 'स्मार्ट प्रॉक्सी', visible: isPrincipalOrVP },
-    { key: 'timetable-manager', icon: '📅', labelEn: 'Timetable Manager', labelHi: 'समय-सारणी प्रबंधन', visible: isPrincipalOrVP },
-    { key: 'my-schedule', icon: '🗓️', labelEn: 'My Timetable & Proxies', labelHi: 'मेरी समय-सारणी व प्रॉक्सी', visible: !isPrincipalOrVP },
-    { key: 'sqaf', icon: '📁', labelEn: 'SQAF / Committee Upload', labelHi: 'SQAF / समिति दस्तावेज़', visible: true },
-    { key: 'ict', icon: '💻', labelEn: 'ICT & Lab Tracker', labelHi: 'आईसीटी लैब ट्रैकर', visible: canAccessIct },
-    { key: 'epatrika', icon: '✍️', labelEn: 'E-Patrika Queue', labelHi: 'ई-पत्रिका समीक्षा', visible: canModerateEpatrika },
-    { key: 'content', icon: '📢', labelEn: 'Notices, Notes & Gallery', labelHi: 'सूचना, नोट्स व गैलरी', visible: true },
-    { key: 'grievances', icon: '🔒', labelEn: 'Grievance Inbox', labelHi: 'गोपनीय शिकायतें', visible: isPrincipalOrVP },
-  ].filter((item) => item.visible);
-
   const handleLogout = () => {
     clearAuthSession();
     navigate('/login');
   };
+
+  const normalAdminPowerCount = normalAdmin ? countEnabledPermissions(user.admin_permissions) : 0;
 
   return (
     <div className="admin-shell">
@@ -145,8 +186,19 @@ export default function DashboardPage() {
                 ? 'पीएम श्री कन्या उ.मा.वि. डबरा — प्रशासन केंद्र'
                 : 'PM SHRI GGHS Dabra — Admin Hub'}
             </strong>
-            <div style={{ fontSize: '0.82rem', opacity: 0.9 }}>
-              {user.name} • {user.role}
+            <div style={{ fontSize: '0.82rem', opacity: 0.95, display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', marginTop: '0.12rem' }}>
+              <span>{user.name}</span>
+              {superAdmin ? (
+                <span className="role-badge-super">👑 {lang === 'hi' ? 'सुपर एडमिन' : 'Super Admin'}</span>
+              ) : normalAdmin ? (
+                <span className="badge badge-info" style={{ fontSize: '0.72rem' }}>
+                  🛡️ {lang === 'hi'
+                    ? `सामान्य एडमिन (${normalAdminPowerCount}/${ALL_PERMISSION_KEYS.length} अधिकार)`
+                    : `Normal Admin (${normalAdminPowerCount}/${ALL_PERMISSION_KEYS.length} powers)`}
+                </span>
+              ) : (
+                <span>• {formatRoleLabel(user.role, lang)}</span>
+              )}
             </div>
           </div>
         </div>
@@ -209,17 +261,17 @@ export default function DashboardPage() {
 
         <main className="admin-content">
           {activeTab === 'overview' && <OverviewPanel user={user} onNavigate={setActiveTab} />}
-          {activeTab === 'users' && isAdmin && <UserManager currentUser={user} />}
+          {activeTab === 'users' && canManageUsers && <UserManager currentUser={user} />}
           {activeTab === 'magazine' && canEditMagazine && <MagazineManager currentUser={user} />}
           {activeTab === 'staff-directory' && canEditStaff && <StaffDirectoryManager currentUser={user} />}
-          {activeTab === 'proxy' && isPrincipalOrVP && <ProxyManager />}
-          {activeTab === 'timetable-manager' && isPrincipalOrVP && <TimetableManager />}
-          {activeTab === 'my-schedule' && !isPrincipalOrVP && <MyTimetablePanel user={user} />}
-          {activeTab === 'sqaf' && <SqafVault user={user} />}
+          {activeTab === 'proxy' && canManageProxy && <ProxyManager />}
+          {activeTab === 'timetable-manager' && canManageTimetable && <TimetableManager />}
+          {activeTab === 'my-schedule' && showMySchedule && <MyTimetablePanel user={user} />}
+          {activeTab === 'sqaf' && canAccessSqaf && <SqafVault user={user} />}
           {activeTab === 'ict' && canAccessIct && <IctAssetTracker user={user} />}
           {activeTab === 'epatrika' && canModerateEpatrika && <EpatrikaModeration />}
-          {activeTab === 'content' && <ContentManager user={user} />}
-          {activeTab === 'grievances' && isPrincipalOrVP && <GrievanceInbox />}
+          {activeTab === 'content' && canAccessContent && <ContentManager user={user} />}
+          {activeTab === 'grievances' && canAccessGrievances && <GrievanceInbox />}
         </main>
       </div>
     </div>

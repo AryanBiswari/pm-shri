@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const rateLimit = require('express-rate-limit');
 const pool = require('../db/pool');
-const { verifyToken } = require('../middleware/auth');
+const { verifyToken, hydrateUserPermissions } = require('../middleware/auth');
 const { JWT_SECRET } = require('../config/jwt');
 
 const router = express.Router();
@@ -24,7 +24,9 @@ router.post('/login', loginLimiter, async (req, res) => {
     }
 
     const { rows } = await pool.query(
-      'SELECT id, name, email, password_hash, role, subject, is_epatrika_editor, is_staff_editor, is_magazine_editor, active FROM users WHERE LOWER(email) = LOWER($1)',
+      `SELECT id, name, email, password_hash, role, subject, is_epatrika_editor, is_staff_editor, is_magazine_editor, admin_permissions, active
+       FROM users
+       WHERE LOWER(email) = LOWER($1)`,
       [email.trim()]
     );
 
@@ -44,18 +46,21 @@ router.post('/login', loginLimiter, async (req, res) => {
       { expiresIn: '12h' }
     );
 
+    const safeUser = hydrateUserPermissions({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      subject: user.subject,
+      is_epatrika_editor: user.is_epatrika_editor,
+      is_staff_editor: user.is_staff_editor,
+      is_magazine_editor: user.is_magazine_editor,
+      admin_permissions: user.admin_permissions,
+    });
+
     return res.json({
       token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        subject: user.subject,
-        is_epatrika_editor: user.is_epatrika_editor,
-        is_staff_editor: user.is_staff_editor,
-        is_magazine_editor: user.is_magazine_editor,
-      },
+      user: safeUser,
     });
   } catch (err) {
     console.error('Login error:', err);

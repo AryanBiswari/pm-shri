@@ -3,23 +3,49 @@ const bcrypt = require('bcryptjs');
 const pool = require('../db/pool');
 const {
   verifyToken,
-  requireAdmin,
-  requirePrincipalOrVP,
+  requireSuperAdmin,
   requireStaff,
   requireEpatrikaEditor,
   requireIctAccess,
+  requireIctManage,
   requireStaffEditor,
   requireMagazineEditor,
+  requireNoticesAccess,
+  requireToppersAccess,
+  requireStatsAccess,
+  requireStudyMaterialsCreate,
+  requireStudyMaterialsDelete,
+  requireGalleryCreate,
+  requireGalleryDelete,
+  requireProxyAccess,
+  requireTimetableAccess,
+  requireSqafUpload,
+  requireSqafDelete,
+  requireGrievancesAccess,
+  hydrateUserPermissions,
 } = require('../middleware/auth');
+const {
+  PERMISSION_DEFINITIONS,
+  createEmptyPermissions,
+  createAllPermissions,
+  normalizePermissions,
+  mergePermissions,
+  hasAdminPermission,
+  isSuperAdmin,
+  isNormalAdmin,
+} = require('../config/permissions');
 const { handleSingleFile, unlinkUploadedFile } = require('../middleware/upload');
 const { DEFAULT_MAGAZINE_CONTENT } = require('../config/defaultMagazine');
 
 const router = express.Router();
 
-const PRIVILEGED_ROLES = new Set(['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL']);
+const ALL_USER_ROLES = ['SUPER_ADMIN', 'ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER', 'COMPUTER_OPERATOR'];
 
-function isPrivilegedRole(user) {
-  return Boolean(user && PRIVILEGED_ROLES.has(user.role));
+function hasFullModulePrivilege(user, permKey) {
+  if (!user) return false;
+  if (isSuperAdmin(user)) return true;
+  if (isNormalAdmin(user)) return hasAdminPermission(user, permKey);
+  return ['PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role);
 }
 
 function parsePositiveId(rawId) {
@@ -30,54 +56,128 @@ function parsePositiveId(rawId) {
   return num;
 }
 
+async function countActiveSuperAdmins(excludeId = null) {
+  if (excludeId) {
+    const res = await pool.query(
+      "SELECT COUNT(*)::int AS cnt FROM users WHERE role = 'SUPER_ADMIN' AND active = true AND id <> $1",
+      [excludeId]
+    );
+    return res.rows[0].cnt;
+  }
+  const res = await pool.query(
+    "SELECT COUNT(*)::int AS cnt FROM users WHERE role = 'SUPER_ADMIN' AND active = true"
+  );
+  return res.rows[0].cnt;
+}
+
+function syncLegacyFlagsFromPermissions(perms) {
+  return {
+    is_epatrika_editor: Boolean(perms.manage_epatrika),
+    is_staff_editor: Boolean(perms.manage_staff),
+    is_magazine_editor: Boolean(perms.manage_magazine),
+  };
+}
+
 // All admin routes require valid JWT and staff/admin role
 router.use(verifyToken, requireStaff);
 
-// 0. System Admin: Full User Management (ADMIN only)
-router.get('/users', requireAdmin, async (_req, res) => {
+// Permission catalog for UI rendering
+router.get('/permissions-catalog', (_req, res) => {
+  return res.json({ permissions: PERMISSION_DEFINITIONS });
+});
+
+// 0. Super Admin: Full User & Permission Management (SUPER_ADMIN only)
+router.get('/users', requireSuperAdmin, async (_req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT id, name, email, phone, role, subject, qualification, is_epatrika_editor, is_staff_editor, is_magazine_editor, active, created_at
+      `SELECT id, name, email, phone, role, subject, qualification,
+              is_epatrika_editor, is_staff_editor, is_magazine_editor,
+              admin_permissions, active, created_at
        FROM users
-       ORDER BY id ASC`
+       ORDER BY
+         CASE role
+           WHEN 'SUPER_ADMIN' THEN 1
+           WHEN 'ADMIN' THEN 2
+           WHEN 'PRINCIPAL' THEN 3
+           WHEN 'VICE_PRINCIPAL' THEN 4
+           WHEN 'TEACHER' THEN 5
+           WHEN 'COMPUTER_OPERATOR' THEN 6
+           ELSE 7
+         END,
+         id ASC`
     );
-    return res.json({ users: rows });
+    return res.json({ users: rows.map(hydrateUserPermissions) });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to load users.' });
   }
 });
 
-router.post('/users', requireAdmin, async (req, res) => {
+router.post('/users', requireSuperAdmin, async (req, res) => {
   try {
-    const { name, email, phone, password, role, subject, qualification, is_epatrika_editor, is_staff_editor, is_magazine_editor } = req.body || {};
-    const allowedRoles = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER', 'COMPUTER_OPERATOR'];
+    const {
+      name,
+      email,
+      phone,
+      password,
+      role,
+      subject,
+      qualification,
+      is_epatrika_editor,
+      is_staff_editor,
+      is_magazine_editor,
+      admin_permissions,
+    } = req.body || {};
 
     if (!name || !email || !password || !role) {
       return res.status(400).json({ error: 'Name, email, password, and role are required.' });
     }
-    if (!allowedRoles.includes(role.toUpperCase())) {
+    const normalizedRole = role.toUpperCase();
+    if (!ALL_USER_ROLES.includes(normalizedRole)) {
       return res.status(400).json({ error: 'Invalid role.' });
+    }
+
+    let finalPerms = createEmptyPermissions();
+    let epatrikaFlag = Boolean(is_epatrika_editor);
+    let staffFlag = Boolean(is_staff_editor);
+    let magazineFlag = Boolean(is_magazine_editor);
+
+    if (normalizedRole === 'SUPER_ADMIN') {
+      finalPerms = createAllPermissions();
+      epatrikaFlag = true;
+      staffFlag = true;
+      magazineFlag = true;
+    } else if (normalizedRole === 'ADMIN') {
+      finalPerms = normalizePermissions(admin_permissions);
+      const synced = syncLegacyFlagsFromPermissions(finalPerms);
+      epatrikaFlag = synced.is_epatrika_editor;
+      staffFlag = synced.is_staff_editor;
+      magazineFlag = synced.is_magazine_editor;
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
     const { rows } = await pool.query(
-      `INSERT INTO users (name, email, phone, password_hash, role, subject, qualification, is_epatrika_editor, is_staff_editor, is_magazine_editor, active)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, true)
-       RETURNING id, name, email, phone, role, subject, qualification, is_epatrika_editor, is_staff_editor, is_magazine_editor, active, created_at`,
+      `INSERT INTO users (
+         name, email, phone, password_hash, role, subject, qualification,
+         is_epatrika_editor, is_staff_editor, is_magazine_editor, admin_permissions, active
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, true)
+       RETURNING id, name, email, phone, role, subject, qualification,
+                 is_epatrika_editor, is_staff_editor, is_magazine_editor, admin_permissions, active, created_at`,
       [
         name.trim(),
         email.trim().toLowerCase(),
         (phone || '').trim(),
         passwordHash,
-        role.toUpperCase(),
+        normalizedRole,
         subject || '',
         (qualification || '').trim(),
-        Boolean(is_epatrika_editor),
-        Boolean(is_staff_editor),
-        Boolean(is_magazine_editor),
+        epatrikaFlag,
+        staffFlag,
+        magazineFlag,
+        JSON.stringify(finalPerms),
       ]
     );
-    return res.status(201).json({ user: rows[0] });
+    return res.status(201).json({ user: hydrateUserPermissions(rows[0]) });
   } catch (err) {
     if (err.code === '23505') {
       return res.status(409).json({ error: 'A user with this email already exists.' });
@@ -87,15 +187,66 @@ router.post('/users', requireAdmin, async (req, res) => {
   }
 });
 
-router.patch('/users/:id', requireAdmin, async (req, res) => {
+router.patch('/users/:id', requireSuperAdmin, async (req, res) => {
   try {
     const userId = parsePositiveId(req.params.id);
     if (!userId) return res.status(400).json({ error: 'Invalid user ID.' });
-    const { name, email, phone, role, subject, qualification, is_epatrika_editor, is_staff_editor, is_magazine_editor, active, password } = req.body || {};
-    const allowedRoles = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER', 'COMPUTER_OPERATOR'];
+    const {
+      name,
+      email,
+      phone,
+      role,
+      subject,
+      qualification,
+      is_epatrika_editor,
+      is_staff_editor,
+      is_magazine_editor,
+      admin_permissions,
+      active,
+      password,
+    } = req.body || {};
 
-    if (role && !allowedRoles.includes(role.toUpperCase())) {
+    const existingRes = await pool.query('SELECT * FROM users WHERE id = $1', [userId]);
+    if (existingRes.rows.length === 0) return res.status(404).json({ error: 'User not found.' });
+    const existing = existingRes.rows[0];
+
+    const normalizedRole = role ? role.toUpperCase() : existing.role;
+    if (!ALL_USER_ROLES.includes(normalizedRole)) {
       return res.status(400).json({ error: 'Invalid role.' });
+    }
+
+    // Prevent locking out the system by demoting or disabling the last active Super Admin
+    if (
+      existing.role === 'SUPER_ADMIN' &&
+      (normalizedRole !== 'SUPER_ADMIN' || active === false)
+    ) {
+      const otherSuperCount = await countActiveSuperAdmins(userId);
+      if (otherSuperCount === 0) {
+        return res.status(400).json({ error: 'Cannot demote or disable the last active Super Admin.' });
+      }
+    }
+
+    let nextPerms = normalizePermissions(existing.admin_permissions);
+    let nextEpatrika = is_epatrika_editor !== undefined ? Boolean(is_epatrika_editor) : existing.is_epatrika_editor;
+    let nextStaff = is_staff_editor !== undefined ? Boolean(is_staff_editor) : existing.is_staff_editor;
+    let nextMagazine = is_magazine_editor !== undefined ? Boolean(is_magazine_editor) : existing.is_magazine_editor;
+
+    if (normalizedRole === 'SUPER_ADMIN') {
+      nextPerms = createAllPermissions();
+      nextEpatrika = true;
+      nextStaff = true;
+      nextMagazine = true;
+    } else if (normalizedRole === 'ADMIN') {
+      nextPerms =
+        admin_permissions !== undefined
+          ? mergePermissions(existing.admin_permissions, admin_permissions)
+          : normalizePermissions(existing.admin_permissions);
+      const synced = syncLegacyFlagsFromPermissions(nextPerms);
+      nextEpatrika = synced.is_epatrika_editor;
+      nextStaff = synced.is_staff_editor;
+      nextMagazine = synced.is_magazine_editor;
+    } else if (admin_permissions !== undefined) {
+      nextPerms = mergePermissions(existing.admin_permissions, admin_permissions);
     }
 
     const cleanEmail = email && email.trim() ? email.trim().toLowerCase() : null;
@@ -105,33 +256,35 @@ router.patch('/users/:id', requireAdmin, async (req, res) => {
        SET name = COALESCE($1, name),
            email = COALESCE($2, email),
            phone = COALESCE($3, phone),
-           role = COALESCE($4, role),
+           role = $4,
            subject = COALESCE($5, subject),
            qualification = COALESCE($6, qualification),
-           is_epatrika_editor = COALESCE($7, is_epatrika_editor),
-           is_staff_editor = COALESCE($8, is_staff_editor),
-           is_magazine_editor = COALESCE($9, is_magazine_editor),
-           active = COALESCE($10, active),
-           password_hash = COALESCE($11, password_hash)
-       WHERE id = $12
-       RETURNING id, name, email, phone, role, subject, qualification, is_epatrika_editor, is_staff_editor, is_magazine_editor, active, created_at`,
+           is_epatrika_editor = $7,
+           is_staff_editor = $8,
+           is_magazine_editor = $9,
+           admin_permissions = $10::jsonb,
+           active = COALESCE($11, active),
+           password_hash = COALESCE($12, password_hash)
+       WHERE id = $13
+       RETURNING id, name, email, phone, role, subject, qualification,
+                 is_epatrika_editor, is_staff_editor, is_magazine_editor, admin_permissions, active, created_at`,
       [
         name ? name.trim() : null,
         cleanEmail,
         phone !== undefined ? phone.trim() : null,
-        role ? role.toUpperCase() : null,
+        normalizedRole,
         subject,
         qualification !== undefined ? qualification.trim() : null,
-        is_epatrika_editor,
-        is_staff_editor,
-        is_magazine_editor,
+        nextEpatrika,
+        nextStaff,
+        nextMagazine,
+        JSON.stringify(nextPerms),
         active,
         passwordHash,
         userId,
       ]
     );
-    if (rows.length === 0) return res.status(404).json({ error: 'User not found.' });
-    return res.json({ user: rows[0] });
+    return res.json({ user: hydrateUserPermissions(rows[0]) });
   } catch (err) {
     if (err.code === '23505') {
       return res.status(409).json({ error: 'A user with this email already exists.' });
@@ -141,12 +294,72 @@ router.patch('/users/:id', requireAdmin, async (req, res) => {
   }
 });
 
-router.delete('/users/:id', requireAdmin, async (req, res) => {
+// Dedicated endpoint for Super Admin to grant/revoke granular powers for a Normal Admin
+router.patch('/users/:id/permissions', requireSuperAdmin, async (req, res) => {
+  try {
+    const userId = parsePositiveId(req.params.id);
+    if (!userId) return res.status(400).json({ error: 'Invalid user ID.' });
+
+    const { permissions, replaceAll } = req.body || {};
+    if (!permissions || typeof permissions !== 'object' || Array.isArray(permissions)) {
+      return res.status(400).json({ error: 'Valid permissions object is required.' });
+    }
+
+    const existingRes = await pool.query(
+      'SELECT id, role, admin_permissions FROM users WHERE id = $1',
+      [userId]
+    );
+    if (existingRes.rows.length === 0) {
+      return res.status(404).json({ error: 'User not found.' });
+    }
+    const target = existingRes.rows[0];
+    if (target.role === 'SUPER_ADMIN') {
+      return res.status(400).json({ error: 'Super Admin already holds all website permissions.' });
+    }
+
+    const nextPerms = replaceAll
+      ? normalizePermissions(permissions)
+      : mergePermissions(target.admin_permissions, permissions);
+    const synced = syncLegacyFlagsFromPermissions(nextPerms);
+
+    const { rows } = await pool.query(
+      `UPDATE users
+       SET admin_permissions = $1::jsonb,
+           is_epatrika_editor = $2,
+           is_staff_editor = $3,
+           is_magazine_editor = $4
+       WHERE id = $5
+       RETURNING id, name, email, phone, role, subject, qualification,
+                 is_epatrika_editor, is_staff_editor, is_magazine_editor, admin_permissions, active, created_at`,
+      [
+        JSON.stringify(nextPerms),
+        synced.is_epatrika_editor,
+        synced.is_staff_editor,
+        synced.is_magazine_editor,
+        userId,
+      ]
+    );
+    return res.json({ user: hydrateUserPermissions(rows[0]) });
+  } catch (err) {
+    console.error('Update permissions error:', err);
+    return res.status(500).json({ error: 'Failed to update admin permissions.' });
+  }
+});
+
+router.delete('/users/:id', requireSuperAdmin, async (req, res) => {
   try {
     const userId = parsePositiveId(req.params.id);
     if (!userId) return res.status(400).json({ error: 'Invalid user ID.' });
     if (userId === Number(req.user.id)) {
-      return res.status(400).json({ error: 'You cannot delete your own active admin account.' });
+      return res.status(400).json({ error: 'You cannot delete your own active Super Admin account.' });
+    }
+    const existingRes = await pool.query('SELECT role FROM users WHERE id = $1', [userId]);
+    if (existingRes.rows.length === 0) return res.status(404).json({ error: 'User not found.' });
+    if (existingRes.rows[0].role === 'SUPER_ADMIN') {
+      const otherSuperCount = await countActiveSuperAdmins(userId);
+      if (otherSuperCount === 0) {
+        return res.status(400).json({ error: 'Cannot delete the last active Super Admin.' });
+      }
     }
     const { rowCount } = await pool.query('DELETE FROM users WHERE id = $1', [userId]);
     if (rowCount === 0) return res.status(404).json({ error: 'User not found.' });
@@ -160,7 +373,7 @@ router.delete('/users/:id', requireAdmin, async (req, res) => {
 const STAFF_DIRECTORY_ROLES = ['PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER', 'COMPUTER_OPERATOR'];
 
 // 0c. Digital Magazine Content Editor & Power Transfer (Admin or delegated Magazine Editor)
-router.get('/magazine', requireMagazineEditor, async (_req, res) => {
+router.get('/magazine', requireMagazineEditor, async (req, res) => {
   try {
     const [magRes, staffRes] = await Promise.all([
       pool.query(
@@ -170,12 +383,14 @@ router.get('/magazine', requireMagazineEditor, async (_req, res) => {
          WHERE m.edition_key = $1`,
         ['udaan-2026-27']
       ),
-      pool.query(
-        `SELECT id, name, email, role, subject, is_magazine_editor, is_epatrika_editor, is_staff_editor, active
-         FROM users
-         WHERE active = true
-         ORDER BY id ASC`
-      ),
+      isSuperAdmin(req.user)
+        ? pool.query(
+            `SELECT id, name, email, role, subject, is_magazine_editor, is_epatrika_editor, is_staff_editor, active
+             FROM users
+             WHERE active = true
+             ORDER BY id ASC`
+          )
+        : Promise.resolve({ rows: [] }),
     ]);
 
     const row = magRes.rows[0];
@@ -262,19 +477,18 @@ router.post(
   }
 );
 
-// Transfer/delegate Digital Magazine editor power to a staff member
-router.post('/magazine/transfer-editor', requireMagazineEditor, async (req, res) => {
+// Transfer/delegate Digital Magazine editor power to a staff member (Super Admin only)
+router.post('/magazine/transfer-editor', requireSuperAdmin, async (req, res) => {
   const client = await pool.connect();
   try {
     const targetUserId = parsePositiveId(req.body?.targetUserId);
-    const revokeSelf = Boolean(req.body?.revokeSelf);
     if (!targetUserId) {
       return res.status(400).json({ error: 'Please select a valid staff member.' });
     }
 
     await client.query('BEGIN');
     const targetRes = await client.query(
-      'SELECT id, name, email, role, active FROM users WHERE id = $1',
+      'SELECT id, name, email, role, active, admin_permissions FROM users WHERE id = $1',
       [targetUserId]
     );
     if (targetRes.rows.length === 0 || !targetRes.rows[0].active) {
@@ -282,18 +496,20 @@ router.post('/magazine/transfer-editor', requireMagazineEditor, async (req, res)
       return res.status(404).json({ error: 'Target staff account not found or inactive.' });
     }
 
-    await client.query('UPDATE users SET is_magazine_editor = TRUE WHERE id = $1', [targetUserId]);
-
-    // If a non-ADMIN delegated editor chooses to hand over & step down
-    if (revokeSelf && req.user.role !== 'ADMIN' && targetUserId !== Number(req.user.id)) {
-      await client.query('UPDATE users SET is_magazine_editor = FALSE WHERE id = $1', [req.user.id]);
-    }
+    const nextPerms = mergePermissions(targetRes.rows[0].admin_permissions, { manage_magazine: true });
+    await client.query(
+      `UPDATE users
+       SET is_magazine_editor = TRUE,
+           admin_permissions = $1::jsonb
+       WHERE id = $2`,
+      [JSON.stringify(nextPerms), targetUserId]
+    );
 
     await client.query('COMMIT');
     return res.json({
       transferred: true,
       targetUser: targetRes.rows[0],
-      revokedSelf: revokeSelf && req.user.role !== 'ADMIN' && targetUserId !== Number(req.user.id),
+      revokedSelf: false,
     });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -305,27 +521,34 @@ router.post('/magazine/transfer-editor', requireMagazineEditor, async (req, res)
 });
 
 // Revoke Magazine editor power (Super Admin only)
-router.post('/magazine/revoke-editor', requireAdmin, async (req, res) => {
+router.post('/magazine/revoke-editor', requireSuperAdmin, async (req, res) => {
   try {
     const targetUserId = parsePositiveId(req.body?.targetUserId);
     if (!targetUserId) {
       return res.status(400).json({ error: 'Invalid staff member ID.' });
     }
-    await pool.query('UPDATE users SET is_magazine_editor = FALSE WHERE id = $1', [targetUserId]);
+    const existingRes = await pool.query('SELECT admin_permissions FROM users WHERE id = $1', [targetUserId]);
+    if (existingRes.rows.length > 0) {
+      const nextPerms = mergePermissions(existingRes.rows[0].admin_permissions, { manage_magazine: false });
+      await pool.query(
+        'UPDATE users SET is_magazine_editor = FALSE, admin_permissions = $1::jsonb WHERE id = $2',
+        [JSON.stringify(nextPerms), targetUserId]
+      );
+    }
     return res.json({ revoked: true, targetUserId });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to revoke magazine editor permission.' });
   }
 });
 
-// Transfer ALL Super Admin (ADMIN) authority to another active staff member (ADMIN only, password verified)
-router.post('/transfer-super-admin', requireAdmin, async (req, res) => {
+// Transfer ALL Super Admin (SUPER_ADMIN) authority to another active staff member (SUPER_ADMIN only, password verified)
+router.post('/transfer-super-admin', requireSuperAdmin, async (req, res) => {
   const client = await pool.connect();
   try {
     const targetUserId = parsePositiveId(req.body?.targetUserId);
     const currentPassword = String(req.body?.currentPassword || '');
-    const demoteToRole = String(req.body?.demoteToRole || 'PRINCIPAL').toUpperCase();
-    const allowedFallbackRoles = ['PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER', 'COMPUTER_OPERATOR'];
+    const demoteToRole = String(req.body?.demoteToRole || 'ADMIN').toUpperCase();
+    const allowedFallbackRoles = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER', 'COMPUTER_OPERATOR'];
 
     if (!targetUserId) {
       return res.status(400).json({ error: 'Please select a valid staff member to receive Super Admin power.' });
@@ -362,12 +585,13 @@ router.post('/transfer-super-admin', requireAdmin, async (req, res) => {
     // Grant full Super Admin power to recipient
     await client.query(
       `UPDATE users
-       SET role = 'ADMIN',
+       SET role = 'SUPER_ADMIN',
            is_magazine_editor = TRUE,
            is_epatrika_editor = TRUE,
-           is_staff_editor = TRUE
-       WHERE id = $1`,
-      [targetUserId]
+           is_staff_editor = TRUE,
+           admin_permissions = $1::jsonb
+       WHERE id = $2`,
+      [JSON.stringify(createAllPermissions()), targetUserId]
     );
 
     // Step down outgoing Super Admin to chosen fallback role
@@ -375,9 +599,10 @@ router.post('/transfer-super-admin', requireAdmin, async (req, res) => {
       `UPDATE users
        SET role = $1,
            is_magazine_editor = FALSE,
-           is_staff_editor = FALSE
-       WHERE id = $2`,
-      [demoteToRole, req.user.id]
+           is_staff_editor = FALSE,
+           admin_permissions = $2::jsonb
+       WHERE id = $3`,
+      [demoteToRole, JSON.stringify(createEmptyPermissions()), req.user.id]
     );
 
     await client.query('COMMIT');
@@ -400,7 +625,7 @@ router.get('/staff-directory', requireStaffEditor, async (_req, res) => {
     const { rows } = await pool.query(
       `SELECT id, name, email, phone, role, subject, qualification, active
        FROM users
-       WHERE role <> 'ADMIN'
+       WHERE role NOT IN ('SUPER_ADMIN', 'ADMIN')
        ORDER BY
          CASE role
            WHEN 'PRINCIPAL' THEN 1
@@ -471,7 +696,7 @@ router.patch('/staff-directory/:id', requireStaffEditor, async (req, res) => {
            subject = COALESCE($4, subject),
            qualification = COALESCE($5, qualification),
            active = COALESCE($6, active)
-       WHERE id = $7 AND role <> 'ADMIN'
+       WHERE id = $7 AND role NOT IN ('SUPER_ADMIN', 'ADMIN')
        RETURNING id, name, email, phone, role, subject, qualification, active`,
       [
         name ? name.trim() : null,
@@ -498,7 +723,7 @@ router.delete('/staff-directory/:id', requireStaffEditor, async (req, res) => {
     if (memberId === Number(req.user.id)) {
       return res.status(400).json({ error: 'You cannot delete your own account.' });
     }
-    const { rowCount } = await pool.query("DELETE FROM users WHERE id = $1 AND role <> 'ADMIN'", [memberId]);
+    const { rowCount } = await pool.query("DELETE FROM users WHERE id = $1 AND role NOT IN ('SUPER_ADMIN', 'ADMIN')", [memberId]);
     if (rowCount === 0) return res.status(404).json({ error: 'Staff member not found.' });
     return res.json({ deleted: true });
   } catch (err) {
@@ -510,16 +735,40 @@ router.delete('/staff-directory/:id', requireStaffEditor, async (req, res) => {
 router.get('/overview', async (req, res) => {
   try {
     const today = new Date().toISOString().slice(0, 10);
-    const isPrincipalOrVP = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL'].includes(req.user.role);
+    const canViewGrievances = hasFullModulePrivilege(req.user, 'manage_grievances');
+    const canViewEpatrika = isSuperAdmin(req.user)
+      || (isNormalAdmin(req.user) ? hasAdminPermission(req.user, 'manage_epatrika') : (['PRINCIPAL', 'VICE_PRINCIPAL'].includes(req.user.role) || Boolean(req.user.is_epatrika_editor)));
+    const canViewIct = isSuperAdmin(req.user)
+      || (isNormalAdmin(req.user) ? hasAdminPermission(req.user, 'manage_ict') : (['PRINCIPAL', 'VICE_PRINCIPAL', 'COMPUTER_OPERATOR'].includes(req.user.role) || /ict|computer/i.test(req.user.subject || '')));
+    const canViewProxy = hasFullModulePrivilege(req.user, 'manage_proxy');
+    const canViewSqaf = isSuperAdmin(req.user)
+      || (isNormalAdmin(req.user) ? hasAdminPermission(req.user, 'manage_sqaf') : true);
 
-    const [pendingEpatrika, faultyIct, todayProxies, sqafCount, grievanceRes] = await Promise.all([
-      pool.query("SELECT COUNT(*)::int AS cnt FROM epatrika_entries WHERE status = 'PENDING'"),
-      pool.query("SELECT COUNT(*)::int AS cnt FROM ict_assets WHERE status = 'NEEDS_REPAIR'"),
-      pool.query('SELECT COUNT(*)::int AS cnt FROM proxy_logs WHERE date = $1', [today]),
-      pool.query('SELECT COUNT(DISTINCT pillar)::int AS pillars, COUNT(*)::int AS total_docs FROM sqaf_vault'),
-      isPrincipalOrVP
+    const [pendingEpatrika, faultyIct, todayProxies, sqafCount, grievanceRes, adminStatsRes] = await Promise.all([
+      canViewEpatrika
+        ? pool.query("SELECT COUNT(*)::int AS cnt FROM epatrika_entries WHERE status = 'PENDING'")
+        : Promise.resolve({ rows: [{ cnt: null }] }),
+      canViewIct
+        ? pool.query("SELECT COUNT(*)::int AS cnt FROM ict_assets WHERE status = 'NEEDS_REPAIR'")
+        : Promise.resolve({ rows: [{ cnt: null }] }),
+      canViewProxy || !isNormalAdmin(req.user)
+        ? pool.query('SELECT COUNT(*)::int AS cnt FROM proxy_logs WHERE date = $1', [today])
+        : Promise.resolve({ rows: [{ cnt: null }] }),
+      canViewSqaf
+        ? pool.query('SELECT COUNT(DISTINCT pillar)::int AS pillars, COUNT(*)::int AS total_docs FROM sqaf_vault')
+        : Promise.resolve({ rows: [{ pillars: null, total_docs: null }] }),
+      canViewGrievances
         ? pool.query('SELECT COUNT(*)::int AS cnt FROM grievances WHERE is_resolved = false')
         : Promise.resolve({ rows: [{ cnt: null }] }),
+      isSuperAdmin(req.user)
+        ? pool.query(
+            `SELECT
+               COUNT(*) FILTER (WHERE role = 'SUPER_ADMIN' AND active = true)::int AS super_admins,
+               COUNT(*) FILTER (WHERE role = 'ADMIN' AND active = true)::int AS normal_admins,
+               COUNT(*) FILTER (WHERE active = true)::int AS active_users
+             FROM users`
+          )
+        : Promise.resolve({ rows: [null] }),
     ]);
 
     return res.json({
@@ -529,6 +778,7 @@ router.get('/overview', async (req, res) => {
       sqafPillarsCovered: sqafCount.rows[0].pillars,
       sqafTotalDocs: sqafCount.rows[0].total_docs,
       unresolvedGrievancesCount: grievanceRes.rows[0].cnt,
+      adminSummary: adminStatsRes.rows[0],
     });
   } catch (err) {
     console.error('Admin overview error:', err);
@@ -553,7 +803,7 @@ router.get('/teachers', async (_req, res) => {
 });
 
 // 2. Notices CRUD
-router.get('/notices', async (_req, res) => {
+router.get('/notices', requireNoticesAccess, async (_req, res) => {
   try {
     const { rows } = await pool.query(
       `SELECT n.*, u.name AS author_name
@@ -567,14 +817,14 @@ router.get('/notices', async (_req, res) => {
   }
 });
 
-router.post('/notices', handleSingleFile('file'), async (req, res) => {
+router.post('/notices', requireNoticesAccess, handleSingleFile('file'), async (req, res) => {
   try {
     const { category, title_en, title_hi, body_en, body_hi, is_urgent } = req.body || {};
     if (!category || !title_en || !body_en) {
       unlinkUploadedFile(req.uploadedFileUrl);
       return res.status(400).json({ error: 'Category, English title, and English body are required.' });
     }
-    const urgentFlag = isPrivilegedRole(req.user)
+    const urgentFlag = hasFullModulePrivilege(req.user, 'manage_notices')
       ? is_urgent === true || is_urgent === 'true'
       : false;
 
@@ -601,7 +851,7 @@ router.post('/notices', handleSingleFile('file'), async (req, res) => {
   }
 });
 
-router.put('/notices/:id', async (req, res) => {
+router.put('/notices/:id', requireNoticesAccess, async (req, res) => {
   try {
     const noticeId = parsePositiveId(req.params.id);
     if (!noticeId) {
@@ -609,7 +859,7 @@ router.put('/notices/:id', async (req, res) => {
     }
 
     const { category, title_en, title_hi, body_en, body_hi, is_urgent } = req.body || {};
-    const privileged = isPrivilegedRole(req.user);
+    const privileged = hasFullModulePrivilege(req.user, 'manage_notices');
 
     const existingRes = await pool.query('SELECT created_by, is_urgent FROM notices WHERE id = $1', [noticeId]);
     if (existingRes.rowCount === 0) {
@@ -624,7 +874,7 @@ router.put('/notices/:id', async (req, res) => {
     if (is_urgent !== undefined) {
       const wantsUrgent = is_urgent === true || is_urgent === 'true';
       if (!privileged && wantsUrgent) {
-        return res.status(403).json({ error: 'Only Admin, Principal, or Vice Principal can mark a notice as urgent.' });
+        return res.status(403).json({ error: 'Only authorized admins, Principal, or Vice Principal can mark a notice as urgent.' });
       }
       urgentUpdate = privileged ? wantsUrgent : null;
     }
@@ -656,14 +906,14 @@ router.put('/notices/:id', async (req, res) => {
   }
 });
 
-router.delete('/notices/:id', async (req, res) => {
+router.delete('/notices/:id', requireNoticesAccess, async (req, res) => {
   try {
     const noticeId = parsePositiveId(req.params.id);
     if (!noticeId) {
       return res.status(400).json({ error: 'Invalid notice ID.' });
     }
 
-    if (!isPrivilegedRole(req.user)) {
+    if (!hasFullModulePrivilege(req.user, 'manage_notices')) {
       const check = await pool.query('SELECT created_by FROM notices WHERE id = $1', [noticeId]);
       if (check.rowCount === 0) return res.status(404).json({ error: 'Notice not found.' });
       if (Number(check.rows[0].created_by) !== Number(req.user.id)) {
@@ -680,7 +930,7 @@ router.delete('/notices/:id', async (req, res) => {
   }
 });
 
-// 3. Toppers CRUD (Principal / VP / Admin)
+// 3. Toppers CRUD
 router.get('/toppers', async (_req, res) => {
   try {
     const { rows } = await pool.query('SELECT * FROM toppers ORDER BY academic_year DESC, percentage DESC');
@@ -690,7 +940,7 @@ router.get('/toppers', async (_req, res) => {
   }
 });
 
-router.post('/toppers', requirePrincipalOrVP, handleSingleFile('file'), async (req, res) => {
+router.post('/toppers', requireToppersAccess, handleSingleFile('file'), async (req, res) => {
   try {
     const { student_name, class_grade, stream, percentage, academic_year } = req.body || {};
     if (!student_name || !class_grade || !percentage || !academic_year) {
@@ -711,7 +961,7 @@ router.post('/toppers', requirePrincipalOrVP, handleSingleFile('file'), async (r
   }
 });
 
-router.delete('/toppers/:id', requirePrincipalOrVP, async (req, res) => {
+router.delete('/toppers/:id', requireToppersAccess, async (req, res) => {
   try {
     const topperId = parsePositiveId(req.params.id);
     if (!topperId) return res.status(400).json({ error: 'Invalid topper ID.' });
@@ -734,7 +984,7 @@ router.get('/stats', async (_req, res) => {
   }
 });
 
-router.put('/stats/:id', requirePrincipalOrVP, async (req, res) => {
+router.put('/stats/:id', requireStatsAccess, async (req, res) => {
   try {
     const statId = parsePositiveId(req.params.id);
     if (!statId) return res.status(400).json({ error: 'Invalid stat ID.' });
@@ -757,7 +1007,7 @@ router.put('/stats/:id', requirePrincipalOrVP, async (req, res) => {
 });
 
 // 5. Study Materials CRUD
-router.get('/study-materials', async (_req, res) => {
+router.get('/study-materials', requireStudyMaterialsCreate, async (_req, res) => {
   try {
     const { rows } = await pool.query('SELECT * FROM study_materials ORDER BY created_at DESC');
     return res.json({ materials: rows });
@@ -766,7 +1016,7 @@ router.get('/study-materials', async (_req, res) => {
   }
 });
 
-router.post('/study-materials', handleSingleFile('file'), async (req, res) => {
+router.post('/study-materials', requireStudyMaterialsCreate, handleSingleFile('file'), async (req, res) => {
   try {
     const { class_grade, subject, material_type, title_en, title_hi, file_url } = req.body || {};
     const finalUrl = req.uploadedFileUrl || file_url;
@@ -788,7 +1038,7 @@ router.post('/study-materials', handleSingleFile('file'), async (req, res) => {
   }
 });
 
-router.delete('/study-materials/:id', requirePrincipalOrVP, async (req, res) => {
+router.delete('/study-materials/:id', requireStudyMaterialsDelete, async (req, res) => {
   try {
     const materialId = parsePositiveId(req.params.id);
     if (!materialId) return res.status(400).json({ error: 'Invalid study material ID.' });
@@ -803,7 +1053,7 @@ router.delete('/study-materials/:id', requirePrincipalOrVP, async (req, res) => 
 });
 
 // 6. Gallery CRUD
-router.get('/gallery', async (_req, res) => {
+router.get('/gallery', requireGalleryCreate, async (_req, res) => {
   try {
     const { rows } = await pool.query(
       `SELECT * FROM gallery
@@ -816,7 +1066,7 @@ router.get('/gallery', async (_req, res) => {
   }
 });
 
-router.post('/gallery', handleSingleFile('file'), async (req, res) => {
+router.post('/gallery', requireGalleryCreate, handleSingleFile('file'), async (req, res) => {
   try {
     const { event_title_en, event_title_hi, category, image_url } = req.body || {};
     const finalUrl = req.uploadedFileUrl || image_url;
@@ -838,7 +1088,7 @@ router.post('/gallery', handleSingleFile('file'), async (req, res) => {
   }
 });
 
-router.delete('/gallery/:id', requirePrincipalOrVP, async (req, res) => {
+router.delete('/gallery/:id', requireGalleryDelete, async (req, res) => {
   try {
     const galleryId = parsePositiveId(req.params.id);
     if (!galleryId) return res.status(400).json({ error: 'Invalid gallery item ID.' });
@@ -932,7 +1182,7 @@ router.get('/my-schedule', async (req, res) => {
   }
 });
 
-router.get('/proxy/available', requirePrincipalOrVP, async (req, res) => {
+router.get('/proxy/available', requireProxyAccess, async (req, res) => {
   try {
     const { day, period, date, absent_teacher_id } = req.query;
     if (!day || !period) {
@@ -991,7 +1241,7 @@ router.get('/proxy/available', requirePrincipalOrVP, async (req, res) => {
 router.get('/proxy/logs', async (req, res) => {
   try {
     const { date } = req.query;
-    const includePhone = isPrivilegedRole(req.user);
+    const includePhone = hasFullModulePrivilege(req.user, 'manage_proxy');
     const params = [];
     let sql = `SELECT p.*,
                       abs_u.name AS absent_teacher_name,
@@ -1013,7 +1263,7 @@ router.get('/proxy/logs', async (req, res) => {
   }
 });
 
-router.post('/proxy/assign', requirePrincipalOrVP, async (req, res) => {
+router.post('/proxy/assign', requireProxyAccess, async (req, res) => {
   try {
     const { date, period_number, class_grade, absent_teacher_id, substitute_teacher_id, lang } = req.body || {};
     if (!date || !period_number || !class_grade || !absent_teacher_id || !substitute_teacher_id) {
@@ -1089,7 +1339,7 @@ router.post('/proxy/assign', requirePrincipalOrVP, async (req, res) => {
   }
 });
 
-router.delete('/proxy/:id', requirePrincipalOrVP, async (req, res) => {
+router.delete('/proxy/:id', requireProxyAccess, async (req, res) => {
   try {
     const proxyId = parsePositiveId(req.params.id);
     if (!proxyId) return res.status(400).json({ error: 'Invalid proxy log ID.' });
@@ -1158,7 +1408,7 @@ function sendTimetableError(res, err, fallbackMsg) {
   return res.status(500).json({ error: fallbackMsg });
 }
 
-router.get('/timetable', requirePrincipalOrVP, async (req, res) => {
+router.get('/timetable', requireTimetableAccess, async (req, res) => {
   try {
     const { teacher_id, day_of_week, class_grade } = req.query;
     const conditions = [];
@@ -1204,7 +1454,7 @@ router.get('/timetable', requirePrincipalOrVP, async (req, res) => {
   }
 });
 
-router.post('/timetable', requirePrincipalOrVP, async (req, res) => {
+router.post('/timetable', requireTimetableAccess, async (req, res) => {
   try {
     const check = await validateTimetablePayload(req.body || {});
     if (check.error) return res.status(check.status).json({ error: check.error });
@@ -1222,7 +1472,7 @@ router.post('/timetable', requirePrincipalOrVP, async (req, res) => {
   }
 });
 
-router.patch('/timetable/:id', requirePrincipalOrVP, async (req, res) => {
+router.patch('/timetable/:id', requireTimetableAccess, async (req, res) => {
   try {
     const slotId = parsePositiveId(req.params.id);
     if (!slotId) return res.status(400).json({ error: 'Invalid timetable slot ID.' });
@@ -1244,7 +1494,7 @@ router.patch('/timetable/:id', requirePrincipalOrVP, async (req, res) => {
   }
 });
 
-router.delete('/timetable/:id', requirePrincipalOrVP, async (req, res) => {
+router.delete('/timetable/:id', requireTimetableAccess, async (req, res) => {
   try {
     const slotId = parsePositiveId(req.params.id);
     if (!slotId) return res.status(400).json({ error: 'Invalid timetable slot ID.' });
@@ -1258,7 +1508,7 @@ router.delete('/timetable/:id', requirePrincipalOrVP, async (req, res) => {
 });
 
 // 9. SQAF & PM SHRI Inspection Vault
-router.get('/sqaf', async (req, res) => {
+router.get('/sqaf', requireSqafUpload, async (req, res) => {
   try {
     const { pillar, academic_year } = req.query;
     const conditions = [];
@@ -1288,7 +1538,7 @@ router.get('/sqaf', async (req, res) => {
   }
 });
 
-router.post('/sqaf', handleSingleFile('file'), async (req, res) => {
+router.post('/sqaf', requireSqafUpload, handleSingleFile('file'), async (req, res) => {
   try {
     const { pillar, doc_title_en, doc_title_hi, academic_year, file_url } = req.body || {};
     const finalUrl = req.uploadedFileUrl || file_url;
@@ -1310,7 +1560,7 @@ router.post('/sqaf', handleSingleFile('file'), async (req, res) => {
   }
 });
 
-router.delete('/sqaf/:id', requirePrincipalOrVP, async (req, res) => {
+router.delete('/sqaf/:id', requireSqafDelete, async (req, res) => {
   try {
     const docId = parsePositiveId(req.params.id);
     if (!docId) return res.status(400).json({ error: 'Invalid document ID.' });
@@ -1333,7 +1583,7 @@ router.get('/ict-assets', requireIctAccess, async (_req, res) => {
   }
 });
 
-router.post('/ict-assets', requirePrincipalOrVP, async (req, res) => {
+router.post('/ict-assets', requireIctManage, async (req, res) => {
   try {
     const { asset_code, item_name, location, status, remarks } = req.body || {};
     if (!asset_code || !item_name || !location) {
@@ -1372,7 +1622,7 @@ router.patch('/ict-assets/:id', requireIctAccess, async (req, res) => {
   }
 });
 
-router.delete('/ict-assets/:id', requirePrincipalOrVP, async (req, res) => {
+router.delete('/ict-assets/:id', requireIctManage, async (req, res) => {
   try {
     const assetId = parsePositiveId(req.params.id);
     if (!assetId) return res.status(400).json({ error: 'Invalid ICT asset ID.' });
@@ -1384,8 +1634,8 @@ router.delete('/ict-assets/:id', requirePrincipalOrVP, async (req, res) => {
   }
 });
 
-// 11. Anonymous Grievance Inbox (Principal / VP ONLY)
-router.get('/grievances', requirePrincipalOrVP, async (_req, res) => {
+// 11. Anonymous Grievance Inbox (Super Admin / Principal / VP / Authorized Normal Admin)
+router.get('/grievances', requireGrievancesAccess, async (_req, res) => {
   try {
     const { rows } = await pool.query('SELECT * FROM grievances ORDER BY is_resolved ASC, created_at DESC');
     return res.json({ grievances: rows });
@@ -1394,7 +1644,7 @@ router.get('/grievances', requirePrincipalOrVP, async (_req, res) => {
   }
 });
 
-router.patch('/grievances/:id', requirePrincipalOrVP, async (req, res) => {
+router.patch('/grievances/:id', requireGrievancesAccess, async (req, res) => {
   try {
     const grievanceId = parsePositiveId(req.params.id);
     if (!grievanceId) return res.status(400).json({ error: 'Invalid grievance ID.' });

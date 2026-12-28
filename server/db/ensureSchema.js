@@ -1,5 +1,7 @@
+const bcrypt = require('bcryptjs');
 const pool = require('./pool');
 const { DEFAULT_MAGAZINE_CONTENT } = require('../config/defaultMagazine');
+const { createAllPermissions, STARTER_NORMAL_ADMIN_PERMISSIONS } = require('../config/permissions');
 
 const INITIAL_ALBUM_ITEMS = [
   { category: 'NATIONAL', event_title_en: 'Har Ghar Tiranga Patriotic Assembly', event_title_hi: 'हर घर तिरंगा देशभक्ति सभा', image_url: '/assets/album/tiranga-assembly.webp' },
@@ -33,6 +35,7 @@ async function ensureSchema() {
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS qualification VARCHAR(160) DEFAULT ''`);
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_staff_editor BOOLEAN NOT NULL DEFAULT FALSE`);
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_magazine_editor BOOLEAN NOT NULL DEFAULT FALSE`);
+  await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS admin_permissions JSONB NOT NULL DEFAULT '{}'::jsonb`);
   await pool.query(`
     CREATE TABLE IF NOT EXISTS magazine_content (
       edition_key VARCHAR(64) PRIMARY KEY,
@@ -47,13 +50,9 @@ async function ensureSchema() {
      ON CONFLICT (edition_key) DO NOTHING`,
     ['udaan-2026-27', JSON.stringify(DEFAULT_MAGAZINE_CONTENT)]
   );
-  // Ensure existing primary super admin always holds magazine editor rights
-  await pool.query(
-    `UPDATE users SET is_magazine_editor = TRUE WHERE LOWER(email) = 'admin@pmshridabra.edu.in'`
-  );
   await pool.query(`
     ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
-    ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER', 'COMPUTER_OPERATOR'));
+    ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER', 'COMPUTER_OPERATOR'));
   `);
   await pool.query(
     `CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -61,6 +60,61 @@ async function ensureSchema() {
        applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
      )`
   );
+
+  // One-time migration: establish Two-Admin RBAC (SUPER_ADMIN + Normal ADMIN)
+  const { rowCount: rbacDone } = await pool.query(
+    'SELECT 1 FROM schema_migrations WHERE name = $1',
+    ['two_admin_rbac_v1']
+  );
+  if (rbacDone === 0) {
+    const allPermsJson = JSON.stringify(createAllPermissions());
+    const starterPermsJson = JSON.stringify(STARTER_NORMAL_ADMIN_PERMISSIONS);
+
+    // Promote primary existing admin to SUPER_ADMIN (preserving their existing password)
+    const promoted = await pool.query(
+      `UPDATE users
+       SET role = 'SUPER_ADMIN',
+           is_epatrika_editor = TRUE,
+           is_staff_editor = TRUE,
+           is_magazine_editor = TRUE,
+           admin_permissions = $1::jsonb
+       WHERE LOWER(email) = 'admin@pmshridabra.edu.in'
+       RETURNING id`,
+      [allPermsJson]
+    );
+
+    // Fallback: if no user had that exact email, promote any existing ADMIN row so a SUPER_ADMIN always exists
+    if (promoted.rowCount === 0) {
+      await pool.query(
+        `UPDATE users
+         SET role = 'SUPER_ADMIN',
+             is_epatrika_editor = TRUE,
+             is_staff_editor = TRUE,
+             is_magazine_editor = TRUE,
+             admin_permissions = $1::jsonb
+         WHERE id = (SELECT id FROM users WHERE role = 'ADMIN' ORDER BY id ASC LIMIT 1)`,
+        [allPermsJson]
+      );
+    }
+
+    // Seed a dedicated Normal Admin account with starter delegated permissions
+    const normalAdminHash = await bcrypt.hash('NormalAdmin@123', 10);
+    await pool.query(
+      `INSERT INTO users (
+         name, email, password_hash, role, subject,
+         is_epatrika_editor, is_staff_editor, is_magazine_editor,
+         admin_permissions, active
+       )
+       VALUES ($1, $2, $3, 'ADMIN', 'Delegated Website Administration', false, false, false, $4::jsonb, true)
+       ON CONFLICT (email) DO NOTHING`,
+      ['Normal Administrator', 'normaladmin@pmshridabra.edu.in', normalAdminHash, starterPermsJson]
+    );
+
+    await pool.query(
+      'INSERT INTO schema_migrations (name) VALUES ($1) ON CONFLICT (name) DO NOTHING',
+      ['two_admin_rbac_v1']
+    );
+  }
 
   const { rowCount } = await pool.query(
     'SELECT 1 FROM schema_migrations WHERE name = $1',

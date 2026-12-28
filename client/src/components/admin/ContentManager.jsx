@@ -2,11 +2,38 @@ import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../../utils/api';
 import { useLanguage } from '../../context/LanguageContext';
 import { downloadNoticeWhatsAppCard } from '../../utils/whatsappCard';
+import { hasAdminPermission, isNormalAdmin, isSuperAdmin } from '../../utils/permissions';
 
 export default function ContentManager({ user }) {
   const { lang, pick } = useLanguage();
-  const [subTab, setSubTab] = useState('notices');
-  const isPrincipalOrVP = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role);
+  const superAdmin = isSuperAdmin(user);
+  const normalAdmin = isNormalAdmin(user);
+  const isSchoolLead = ['PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role);
+
+  const canNotices = superAdmin || (normalAdmin ? hasAdminPermission(user, 'manage_notices') : true);
+  const canFullNotices = superAdmin || (normalAdmin ? hasAdminPermission(user, 'manage_notices') : isSchoolLead);
+  const canToppers = superAdmin || (normalAdmin ? hasAdminPermission(user, 'manage_toppers') : isSchoolLead);
+  const canStats = superAdmin || (normalAdmin ? hasAdminPermission(user, 'manage_stats') : isSchoolLead);
+  const canMaterials = superAdmin || (normalAdmin ? hasAdminPermission(user, 'manage_study_materials') : true);
+  const canDeleteMaterials = superAdmin || (normalAdmin ? hasAdminPermission(user, 'manage_study_materials') : isSchoolLead);
+  const canGallery = superAdmin || (normalAdmin ? hasAdminPermission(user, 'manage_gallery') : true);
+  const canDeleteGallery = superAdmin || (normalAdmin ? hasAdminPermission(user, 'manage_gallery') : isSchoolLead);
+
+  const allowedSubTabs = [
+    canNotices ? 'notices' : null,
+    canToppers ? 'toppers' : null,
+    canStats ? 'stats' : null,
+    canMaterials ? 'materials' : null,
+    canGallery ? 'gallery' : null,
+  ].filter(Boolean);
+
+  const [subTab, setSubTab] = useState(() => allowedSubTabs[0] || 'notices');
+
+  useEffect(() => {
+    if (allowedSubTabs.length > 0 && !allowedSubTabs.includes(subTab)) {
+      setSubTab(allowedSubTabs[0]);
+    }
+  }, [subTab, canNotices, canToppers, canStats, canMaterials, canGallery]);
 
   // Notices
   const [notices, setNotices] = useState([]);
@@ -58,16 +85,16 @@ export default function ContentManager({ user }) {
   const [msg, setMsg] = useState('');
 
   const refreshAll = () => {
-    apiRequest('/api/admin/notices').then((r) => setNotices(r.notices || [])).catch(() => {});
-    apiRequest('/api/admin/toppers').then((r) => setToppers(r.toppers || [])).catch(() => {});
-    apiRequest('/api/admin/stats').then((r) => setStats(r.stats || [])).catch(() => {});
-    apiRequest('/api/admin/study-materials').then((r) => setMaterials(r.materials || [])).catch(() => {});
-    apiRequest('/api/admin/gallery').then((r) => setGallery(r.gallery || [])).catch(() => {});
+    if (canNotices) apiRequest('/api/admin/notices').then((r) => setNotices(r.notices || [])).catch(() => {});
+    if (canToppers) apiRequest('/api/admin/toppers').then((r) => setToppers(r.toppers || [])).catch(() => {});
+    if (canStats) apiRequest('/api/admin/stats').then((r) => setStats(r.stats || [])).catch(() => {});
+    if (canMaterials) apiRequest('/api/admin/study-materials').then((r) => setMaterials(r.materials || [])).catch(() => {});
+    if (canGallery) apiRequest('/api/admin/gallery').then((r) => setGallery(r.gallery || [])).catch(() => {});
   };
 
   useEffect(() => {
     refreshAll();
-  }, []);
+  }, [canNotices, canToppers, canStats, canMaterials, canGallery]);
 
   const handlePublishNotice = async (e) => {
     e.preventDefault();
@@ -163,21 +190,27 @@ export default function ContentManager({ user }) {
       </p>
 
       <div className="tab-bar">
-        <button type="button" className={`tab-btn ${subTab === 'notices' ? 'active' : ''}`} onClick={() => setSubTab('notices')}>Notices</button>
-        {isPrincipalOrVP && (
-          <>
-            <button type="button" className={`tab-btn ${subTab === 'toppers' ? 'active' : ''}`} onClick={() => setSubTab('toppers')}>Toppers</button>
-            <button type="button" className={`tab-btn ${subTab === 'stats' ? 'active' : ''}`} onClick={() => setSubTab('stats')}>School Stats</button>
-          </>
+        {canNotices && (
+          <button type="button" className={`tab-btn ${subTab === 'notices' ? 'active' : ''}`} onClick={() => setSubTab('notices')}>Notices</button>
         )}
-        <button type="button" className={`tab-btn ${subTab === 'materials' ? 'active' : ''}`} onClick={() => setSubTab('materials')}>Study Materials</button>
-        <button type="button" className={`tab-btn ${subTab === 'gallery' ? 'active' : ''}`} onClick={() => setSubTab('gallery')}>Gallery</button>
+        {canToppers && (
+          <button type="button" className={`tab-btn ${subTab === 'toppers' ? 'active' : ''}`} onClick={() => setSubTab('toppers')}>Toppers</button>
+        )}
+        {canStats && (
+          <button type="button" className={`tab-btn ${subTab === 'stats' ? 'active' : ''}`} onClick={() => setSubTab('stats')}>School Stats</button>
+        )}
+        {canMaterials && (
+          <button type="button" className={`tab-btn ${subTab === 'materials' ? 'active' : ''}`} onClick={() => setSubTab('materials')}>Study Materials</button>
+        )}
+        {canGallery && (
+          <button type="button" className={`tab-btn ${subTab === 'gallery' ? 'active' : ''}`} onClick={() => setSubTab('gallery')}>Gallery</button>
+        )}
       </div>
 
       {msg && <p style={{ color: 'var(--primary)', fontWeight: 600 }}>{msg}</p>}
 
       {/* Notices Tab */}
-      {subTab === 'notices' && (
+      {subTab === 'notices' && canNotices && (
         <div>
           <div className="card" style={{ marginBottom: '1.25rem' }}>
             <h3 style={{ marginTop: 0, color: 'var(--primary)' }}>Publish Bilingual Notice</h3>
@@ -192,7 +225,7 @@ export default function ContentManager({ user }) {
                     <option value="HOLIDAY">HOLIDAY</option>
                   </select>
                 </div>
-                {isPrincipalOrVP && (
+                {canFullNotices && (
                   <div className="form-group">
                     <label className="form-label">Urgent Ticker?</label>
                     <select className="form-control" value={String(noticeForm.is_urgent)} onChange={(e) => setNoticeForm({ ...noticeForm, is_urgent: e.target.value === 'true' })}>
@@ -250,7 +283,7 @@ export default function ContentManager({ user }) {
                   <button type="button" className="btn btn-outline btn-sm" onClick={() => downloadNoticeWhatsAppCard(n, lang)}>
                     WhatsApp Card
                   </button>
-                  {(isPrincipalOrVP || Number(n.created_by) === Number(user.id)) && (
+                  {(canFullNotices || Number(n.created_by) === Number(user.id)) && (
                     <button
                       type="button"
                       className="btn btn-outline btn-sm"
@@ -270,7 +303,7 @@ export default function ContentManager({ user }) {
       )}
 
       {/* Toppers Tab */}
-      {subTab === 'toppers' && (
+      {subTab === 'toppers' && canToppers && (
         <div className="card">
           <h3 style={{ marginTop: 0, color: 'var(--primary)' }}>Add MP Board Topper</h3>
           <form onSubmit={handleAddTopper} style={{ marginBottom: '1.25rem' }}>
@@ -308,7 +341,7 @@ export default function ContentManager({ user }) {
       )}
 
       {/* Stats Tab */}
-      {subTab === 'stats' && isPrincipalOrVP && (
+      {subTab === 'stats' && canStats && (
         <div className="card">
           <h3 style={{ marginTop: 0, color: 'var(--primary)' }}>Update PM SHRI Live Stats</h3>
           <div className="grid grid-2">
@@ -331,7 +364,7 @@ export default function ContentManager({ user }) {
       )}
 
       {/* Study Materials Tab */}
-      {subTab === 'materials' && (
+      {subTab === 'materials' && canMaterials && (
         <div className="card">
           <h3 style={{ marginTop: 0, color: 'var(--primary)' }}>Add Study Material</h3>
           <form onSubmit={handleAddMaterial} style={{ marginBottom: '1.25rem' }}>
@@ -379,14 +412,16 @@ export default function ContentManager({ user }) {
           {materials.map((m) => (
             <div key={m.id} className="topper-item" style={{ marginBottom: '0.5rem' }}>
               <span><strong>{pick(m, 'title')}</strong> ({m.class_grade} • {m.material_type})</span>
-              <button type="button" className="btn btn-outline btn-sm" onClick={async () => { await apiRequest(`/api/admin/study-materials/${m.id}`, { method: 'DELETE' }); refreshAll(); }}>Delete</button>
+              {canDeleteMaterials && (
+                <button type="button" className="btn btn-outline btn-sm" onClick={async () => { await apiRequest(`/api/admin/study-materials/${m.id}`, { method: 'DELETE' }); refreshAll(); }}>Delete</button>
+              )}
             </div>
           ))}
         </div>
       )}
 
       {/* Gallery Tab */}
-      {subTab === 'gallery' && (
+      {subTab === 'gallery' && canGallery && (
         <div className="card">
           <h3 style={{ marginTop: 0, color: 'var(--primary)' }}>Upload Compressed Campus Photo (WebP &lt;150KB)</h3>
           <form onSubmit={handleAddGallery} style={{ marginBottom: '1.25rem' }}>
@@ -431,22 +466,24 @@ export default function ContentManager({ user }) {
                     <span className="badge badge-info">{g.category}</span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  onClick={async () => {
-                    setMsg('');
-                    try {
-                      await apiRequest(`/api/admin/gallery/${g.id}`, { method: 'DELETE' });
-                      setMsg(lang === 'hi' ? 'फ़ोटो गैलरी से हटाया गया।' : 'Photo deleted from gallery.');
-                      refreshAll();
-                    } catch (err) {
-                      setMsg(err.message);
-                    }
-                  }}
-                >
-                  Delete
-                </button>
+                {canDeleteGallery && (
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={async () => {
+                      setMsg('');
+                      try {
+                        await apiRequest(`/api/admin/gallery/${g.id}`, { method: 'DELETE' });
+                        setMsg(lang === 'hi' ? 'फ़ोटो गैलरी से हटाया गया।' : 'Photo deleted from gallery.');
+                        refreshAll();
+                      } catch (err) {
+                        setMsg(err.message);
+                      }
+                    }}
+                  >
+                    Delete
+                  </button>
+                )}
               </div>
             ))}
           </div>

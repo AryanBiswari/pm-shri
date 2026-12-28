@@ -5,6 +5,7 @@ const bcrypt = require('bcryptjs');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const pool = require('./pool');
+const { createAllPermissions, STARTER_NORMAL_ADMIN_PERMISSIONS } = require('../config/permissions');
 
 async function ensureDatabaseExists() {
   const dbName = process.env.PGDATABASE || 'pmshri_dabra';
@@ -43,24 +44,26 @@ async function seedData() {
   console.log('Seeding bilingual data for PM SHRI GGHS Dabra (UDISE+ 23040120104)...');
 
   const adminHash = await bcrypt.hash('Admin@123', 10);
+  const normalAdminHash = await bcrypt.hash('NormalAdmin@123', 10);
   const principalHash = await bcrypt.hash('Principal@123', 10);
   const staffHash = await bcrypt.hash('Staff@123', 10);
 
   // 1. Users
   const userRows = await pool.query(
-    `INSERT INTO users (name, email, password_hash, role, subject, is_epatrika_editor, active)
+    `INSERT INTO users (name, email, password_hash, role, subject, is_epatrika_editor, is_staff_editor, is_magazine_editor, admin_permissions, active)
      VALUES
-      ($1, $2, $3, 'ADMIN', 'System & Content Administration', true, true),
-      ($4, $5, $6, 'PRINCIPAL', 'Administration', true, true),
-      ($7, $8, $9, 'VICE_PRINCIPAL', 'Mathematics', true, true),
-      ($10, $11, $12, 'TEACHER', 'Physics', true, true),
-      ($13, $14, $15, 'TEACHER', 'Hindi Literature', true, true),
-      ($16, $17, $18, 'TEACHER', 'Computer Science / ICT', false, true),
-      ($19, $20, $21, 'TEACHER', 'Biology', false, true),
-      ($22, $23, $24, 'TEACHER', 'English', false, true)
+      ($1, $2, $3, 'SUPER_ADMIN', 'Full Website & System Control', true, true, true, $25::jsonb, true),
+      ($4, $5, $6, 'PRINCIPAL', 'Administration', true, false, false, '{}'::jsonb, true),
+      ($7, $8, $9, 'VICE_PRINCIPAL', 'Mathematics', true, false, false, '{}'::jsonb, true),
+      ($10, $11, $12, 'TEACHER', 'Physics', true, false, false, '{}'::jsonb, true),
+      ($13, $14, $15, 'TEACHER', 'Hindi Literature', true, false, false, '{}'::jsonb, true),
+      ($16, $17, $18, 'TEACHER', 'Computer Science / ICT', false, false, false, '{}'::jsonb, true),
+      ($19, $20, $21, 'TEACHER', 'Biology', false, false, false, '{}'::jsonb, true),
+      ($22, $23, $24, 'TEACHER', 'English', false, false, false, '{}'::jsonb, true),
+      ($26, $27, $28, 'ADMIN', 'Delegated Website Administration', false, false, false, $29::jsonb, true)
      RETURNING id, name, role`,
     [
-      'System Administrator', 'admin@pmshridabra.edu.in', adminHash,
+      'Super Administrator', 'admin@pmshridabra.edu.in', adminHash,
       'Dr. Dayanand Bhargava', 'principal@pmshridabra.edu.in', principalHash,
       'Shri Rajesh Tiwari', 'vp@pmshridabra.edu.in', staffHash,
       'Smt. Kavita Verma', 'kavita.verma@pmshridabra.edu.in', staffHash,
@@ -68,6 +71,9 @@ async function seedData() {
       'Ku. Priya Saxena', 'priya.saxena@pmshridabra.edu.in', staffHash,
       'Smt. Anjali Dubey', 'anjali.dubey@pmshridabra.edu.in', staffHash,
       'Shri Deepak Chauhan', 'deepak.chauhan@pmshridabra.edu.in', staffHash,
+      JSON.stringify(createAllPermissions()),
+      'Normal Administrator', 'normaladmin@pmshridabra.edu.in', normalAdminHash,
+      JSON.stringify(STARTER_NORMAL_ADMIN_PERMISSIONS),
     ]
   );
 
@@ -275,19 +281,28 @@ async function init() {
     const schemaPath = path.join(__dirname, 'schema.sql');
     const schemaSql = fs.readFileSync(schemaPath, 'utf8');
     await pool.query(schemaSql);
-    // Ensure existing databases also accept the ADMIN role, phone column, and default ADMIN user
+    // Ensure existing databases also accept SUPER_ADMIN, ADMIN, phone, editor flags, and admin_permissions
     await pool.query(`
       ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
-      ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER', 'COMPUTER_OPERATOR'));
+      ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER', 'COMPUTER_OPERATOR'));
       ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(20) DEFAULT '';
       ALTER TABLE users ADD COLUMN IF NOT EXISTS is_staff_editor BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS is_magazine_editor BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS admin_permissions JSONB NOT NULL DEFAULT '{}'::jsonb;
     `);
     const adminHash = await bcrypt.hash('Admin@123', 10);
+    const normalAdminHash = await bcrypt.hash('NormalAdmin@123', 10);
     await pool.query(
-      `INSERT INTO users (name, email, password_hash, role, subject, is_epatrika_editor, active)
-       VALUES ($1, $2, $3, 'ADMIN', 'System & Content Administration', true, true)
+      `INSERT INTO users (name, email, password_hash, role, subject, is_epatrika_editor, is_staff_editor, is_magazine_editor, admin_permissions, active)
+       VALUES ($1, $2, $3, 'SUPER_ADMIN', 'Full Website & System Control', true, true, true, $4::jsonb, true)
        ON CONFLICT (email) DO NOTHING`,
-      ['System Administrator', 'admin@pmshridabra.edu.in', adminHash]
+      ['Super Administrator', 'admin@pmshridabra.edu.in', adminHash, JSON.stringify(createAllPermissions())]
+    );
+    await pool.query(
+      `INSERT INTO users (name, email, password_hash, role, subject, is_epatrika_editor, is_staff_editor, is_magazine_editor, admin_permissions, active)
+       VALUES ($1, $2, $3, 'ADMIN', 'Delegated Website Administration', false, false, false, $4::jsonb, true)
+       ON CONFLICT (email) DO NOTHING`,
+      ['Normal Administrator', 'normaladmin@pmshridabra.edu.in', normalAdminHash, JSON.stringify(STARTER_NORMAL_ADMIN_PERMISSIONS)]
     );
     console.log('PostgreSQL schema applied.');
     await seedData();

@@ -362,7 +362,7 @@ router.get('/staff-academics', async (_req, res) => {
     const { rows: staff } = await pool.query(
       `SELECT id, name, role, subject, qualification
        FROM users
-       WHERE active = true AND role <> 'ADMIN'
+       WHERE active = true AND role NOT IN ('SUPER_ADMIN', 'ADMIN')
        ORDER BY
          CASE role
            WHEN 'PRINCIPAL' THEN 1

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../../utils/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { hasAdminPermission, isNormalAdmin, isSuperAdmin } from '../../utils/permissions';
 
 const PILLARS = ['INFRASTRUCTURE', 'ICT_LAB', 'SAFETY_AUDIT', 'SMC_RECORDS', 'LIBRARY'];
 
@@ -30,7 +31,10 @@ export default function SqafVault({ user }) {
 
   const coveredPillars = new Set(docs.map((d) => d.pillar)).size;
   const readinessPct = Math.round((coveredPillars / PILLARS.length) * 100);
-  const isPrincipalOrVP = ['ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role);
+  const isPrincipalOrVP = isSuperAdmin(user)
+    || (isNormalAdmin(user)
+      ? hasAdminPermission(user, 'manage_sqaf')
+      : ['PRINCIPAL', 'VICE_PRINCIPAL'].includes(user.role));
 
   const handleUpload = async (e) => {
     e.preventDefault();
