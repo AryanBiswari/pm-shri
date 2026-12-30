@@ -207,6 +207,7 @@ const DEFAULT_MAGAZINE_CONTENT = {
     mottoEn: 'Educated Daughter • Empowered Family • Prosperous Nation',
     copyright: '© 2026–27 PM SHRI GGHS Dabra (M.P.) • Page 12 of 12',
   },
+  customPages: [],
 };
 
 export default DEFAULT_MAGAZINE_CONTENT;

@@ -17,7 +17,8 @@ const SECTION_TABS = [
   { key: 'poetry', labelEn: 'Poetry (P9)', labelHi: 'काव्य कोना' },
   { key: 'innovation', labelEn: 'Science & Essay (P10)', labelHi: 'नवाचार व निबंध' },
   { key: 'scholarships', labelEn: 'Scholarships (P11)', labelHi: 'छात्रवृत्ति' },
-  { key: 'backCover', labelEn: 'Back Cover (P12)', labelHi: 'बैक कवर' },
+  { key: 'customPages', labelEn: '➕ Pages & E-Patrika', labelHi: '➕ पृष्ठ व ई-पत्रिका' },
+  { key: 'backCover', labelEn: 'Back Cover', labelHi: 'बैक कवर' },
   { key: 'powers', labelEn: '🔐 Powers & Transfer', labelHi: '🔐 अधिकार हस्तांतरण' },
 ];
 
@@ -90,6 +91,8 @@ export default function MagazineManager({ currentUser }) {
   const [activeTab, setActiveTab] = useState('meta');
   const [content, setContent] = useState(DEFAULT_MAGAZINE_CONTENT);
   const [staff, setStaff] = useState([]);
+  const [epatrikaEntries, setEpatrikaEntries] = useState([]);
+  const [transferringEntryId, setTransferringEntryId] = useState(null);
   const [updatedMeta, setUpdatedMeta] = useState({ updatedAt: null, updatedBy: null });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -112,13 +115,16 @@ export default function MagazineManager({ currentUser }) {
       if (res?.content) {
         const merged = { ...DEFAULT_MAGAZINE_CONTENT };
         Object.keys(DEFAULT_MAGAZINE_CONTENT).forEach((k) => {
-          if (res.content[k] && typeof res.content[k] === 'object') {
+          if (k === 'customPages') {
+            merged.customPages = Array.isArray(res.content.customPages) ? res.content.customPages : [];
+          } else if (res.content[k] && typeof res.content[k] === 'object' && !Array.isArray(res.content[k])) {
             merged[k] = { ...DEFAULT_MAGAZINE_CONTENT[k], ...res.content[k] };
           }
         });
         setContent(merged);
       }
       setStaff(res?.staff || []);
+      setEpatrikaEntries(res?.epatrikaEntries || []);
       setUpdatedMeta({ updatedAt: res?.updatedAt || null, updatedBy: res?.updatedBy || null });
     } catch (err) {
       setStatusMsg({ text: err.message, isError: true });
@@ -175,6 +181,124 @@ export default function MagazineManager({ currentUser }) {
       setStatusMsg({ text: err.message, isError: true });
     } finally {
       setUploadingSlot('');
+    }
+  };
+
+  const handleAddCustomPage = () => {
+    const existing = Array.isArray(content.customPages) ? content.customPages : [];
+    const nextNum = existing.length + 1;
+    const blank = {
+      id: `pg-${Date.now()}`,
+      sectionEn: 'Student Feature',
+      sectionHi: 'छात्रा रचना',
+      badge: 'E-PATRIKA • SPECIAL',
+      title: `New Magazine Page ${nextNum}`,
+      subtitleHi: 'नई अतिरिक्त पृष्ठ सामग्री',
+      layout: 'editorial',
+      photo: '',
+      body: '',
+      bodyHi: '',
+      author: '',
+      accentColor: '#7b1e2b',
+    };
+    setContent((prev) => ({ ...prev, customPages: [...existing, blank] }));
+    setStatusMsg({
+      text: lang === 'hi'
+        ? `नया पृष्ठ P${11 + nextNum} जोड़ा गया — सामग्री भरकर "Save All Changes" पर क्लिक करें।`
+        : `Added Page P${11 + nextNum} — customize it below and click "Save All Changes" to publish.`,
+      isError: false,
+    });
+  };
+
+  const handleUpdateCustomPage = (index, field, value) => {
+    setContent((prev) => {
+      const arr = Array.isArray(prev.customPages) ? [...prev.customPages] : [];
+      arr[index] = { ...arr[index], [field]: value };
+      return { ...prev, customPages: arr };
+    });
+  };
+
+  const handleMoveCustomPage = (index, direction) => {
+    setContent((prev) => {
+      const arr = Array.isArray(prev.customPages) ? [...prev.customPages] : [];
+      const target = index + direction;
+      if (target < 0 || target >= arr.length) return prev;
+      [arr[index], arr[target]] = [arr[target], arr[index]];
+      return { ...prev, customPages: arr };
+    });
+  };
+
+  const handleRemoveCustomPage = (index) => {
+    const pg = (content.customPages || [])[index];
+    const ok = window.confirm(
+      lang === 'hi'
+        ? `क्या आप पृष्ठ "${pg?.title || index + 1}" हटाना चाहते हैं?`
+        : `Remove custom page "${pg?.title || index + 1}" from the magazine?`
+    );
+    if (!ok) return;
+    setContent((prev) => {
+      const arr = Array.isArray(prev.customPages) ? [...prev.customPages] : [];
+      arr.splice(index, 1);
+      return { ...prev, customPages: arr };
+    });
+    setStatusMsg({
+      text: lang === 'hi' ? 'पृष्ठ हटाया गया — बदलाव लागू करने हेतु "Save All Changes" दबाएं।' : 'Page removed — click "Save All Changes" to publish.',
+      isError: false,
+    });
+  };
+
+  const handleUploadCustomPageImage = async (index, file) => {
+    const slotKey = `customPages.${index}.photo`;
+    setUploadingSlot(slotKey);
+    setStatusMsg({ text: '', isError: false });
+    try {
+      const fd = new FormData();
+      fd.append('image', file);
+      const res = await apiRequest('/api/admin/magazine/upload-image', { method: 'POST', body: fd });
+      if (res?.url) {
+        handleUpdateCustomPage(index, 'photo', res.url);
+        setStatusMsg({
+          text: lang === 'hi' ? 'फ़ोटो अपलोड हो गई — अब "Save All Changes" पर क्लिक करें।' : 'Photo uploaded — click "Save All Changes" to publish.',
+          isError: false,
+        });
+      }
+    } catch (err) {
+      setStatusMsg({ text: err.message, isError: true });
+    } finally {
+      setUploadingSlot('');
+    }
+  };
+
+  const handleTransferEpatrikaEntry = async (entryId) => {
+    setTransferringEntryId(entryId);
+    setStatusMsg({ text: '', isError: false });
+    try {
+      const res = await apiRequest('/api/admin/magazine/transfer-epatrika', {
+        method: 'POST',
+        body: JSON.stringify({ entryId }),
+      });
+      if (res?.content) {
+        const merged = { ...DEFAULT_MAGAZINE_CONTENT };
+        Object.keys(DEFAULT_MAGAZINE_CONTENT).forEach((k) => {
+          if (k === 'customPages') {
+            merged.customPages = Array.isArray(res.content.customPages) ? res.content.customPages : [];
+          } else if (res.content[k] && typeof res.content[k] === 'object' && !Array.isArray(res.content[k])) {
+            merged[k] = { ...DEFAULT_MAGAZINE_CONTENT[k], ...res.content[k] };
+          }
+        });
+        setContent(merged);
+      }
+      setUpdatedMeta((m) => ({ ...m, updatedAt: res?.updatedAt || new Date().toISOString() }));
+      setStatusMsg({
+        text: lang === 'hi'
+          ? `✓ ई-पत्रिका रचना पृष्ठ P${res.pageNumber} के रूप में जुड़ गई! (कुल ${res.totalPages} पृष्ठ)`
+          : `✓ Transferred E-Patrika entry as Page P${res.pageNumber}! (Total ${res.totalPages} pages)`,
+        isError: false,
+      });
+    } catch (err) {
+      setStatusMsg({ text: err.message, isError: true });
+    } finally {
+      setTransferringEntryId(null);
     }
   };
 
@@ -640,9 +764,206 @@ export default function MagazineManager({ currentUser }) {
           </div>
         )}
 
+        {activeTab === 'customPages' && (() => {
+          const customPages = Array.isArray(content.customPages) ? content.customPages : [];
+          const totalPageCount = 12 + customPages.length;
+          const transferredIds = new Set(
+            customPages.map((p) => Number(p?.sourceEntryId)).filter((n) => Number.isInteger(n) && n > 0)
+          );
+          return (
+            <div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
+                <div>
+                  <h3 style={{ margin: 0 }}>
+                    {lang === 'hi' ? 'अतिरिक्त पृष्ठ व ई-पत्रिका ट्रांसफ़र' : 'Custom Magazine Pages & E-Patrika Transfer'}
+                  </h3>
+                  <p style={{ margin: '0.2rem 0 0', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                    {lang === 'hi'
+                      ? `वर्तमान में कुल ${totalPageCount} पृष्ठ (11 निश्चित + ${customPages.length} अतिरिक्त + बैक कवर P${totalPageCount})।`
+                      : `Currently ${totalPageCount} total pages (11 core + ${customPages.length} custom + Back Cover P${totalPageCount}).`}
+                  </p>
+                </div>
+                <button type="button" className="btn btn-primary btn-sm" onClick={handleAddCustomPage}>
+                  {lang === 'hi' ? '➕ नया खाली पृष्ठ जोड़ें' : '➕ Add New Page'}
+                </button>
+              </div>
+
+              {/* Approved E-Patrika 1-click Transfer Box */}
+              <div className="card" style={{ background: 'var(--surface-muted)', marginBottom: '1.1rem', padding: '1rem' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.6rem' }}>
+                  <strong style={{ color: 'var(--primary)', fontSize: '0.92rem' }}>
+                    {lang === 'hi' ? '📤 स्वीकृत ई-पत्रिका रचनाओं को पत्रिका में ट्रांसफ़र करें' : '📤 Transfer Approved E-Patrika Entries to Magazine'}
+                  </strong>
+                  <span className="badge badge-info">{epatrikaEntries.length} {lang === 'hi' ? 'स्वीकृत' : 'Approved'}</span>
+                </div>
+                {epatrikaEntries.length === 0 ? (
+                  <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                    {lang === 'hi'
+                      ? 'अभी कोई स्वीकृत ई-पत्रिका रचना उपलब्ध नहीं है। पहले E-Patrika Moderation में किसी रचना को Approve करें।'
+                      : 'No approved E-Patrika submissions yet. Approve student entries in E-Patrika Moderation first.'}
+                  </p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                    {epatrikaEntries.map((entry) => {
+                      const alreadyAdded = transferredIds.has(Number(entry.id));
+                      return (
+                        <div
+                          key={entry.id}
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '0.65rem',
+                            background: 'var(--surface)',
+                            border: '1px solid var(--border)',
+                            borderRadius: '8px',
+                            padding: '0.65rem 0.85rem',
+                          }}
+                        >
+                          <div style={{ minWidth: '220px', flex: 1 }}>
+                            <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                              <span className="badge badge-info">{entry.entry_type}</span>
+                              <strong style={{ fontSize: '0.88rem', color: 'var(--text)' }}>
+                                {entry.title_en || entry.title_hi || 'Untitled Entry'}
+                              </strong>
+                            </div>
+                            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.18rem' }}>
+                              {entry.student_name} {entry.class_grade ? `(${entry.class_grade})` : ''}
+                            </div>
+                          </div>
+                          {alreadyAdded ? (
+                            <span className="badge badge-success">
+                              {lang === 'hi' ? '✓ पत्रिका में शामिल' : '✓ In Magazine'}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              style={{ borderColor: 'var(--primary)', color: 'var(--primary)' }}
+                              disabled={transferringEntryId === entry.id}
+                              onClick={() => handleTransferEpatrikaEntry(entry.id)}
+                            >
+                              {transferringEntryId === entry.id
+                                ? (lang === 'hi' ? 'जोड़ा जा रहा है...' : 'Transferring...')
+                                : (lang === 'hi' ? '📤 पत्रिका में जोड़ें' : '📤 Add as Page')}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Editable Custom Pages List */}
+              {customPages.length === 0 ? (
+                <div className="card" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1.5rem' }}>
+                  {lang === 'hi'
+                    ? 'अभी कोई अतिरिक्त पृष्ठ नहीं है। ऊपर से "+ नया खाली पृष्ठ जोड़ें" या किसी स्वीकृत ई-पत्रिका रचना को ट्रांसफ़र करें।'
+                    : 'No extra pages yet. Click "➕ Add New Page" above or transfer an approved E-Patrika entry to expand the magazine beyond 12 pages.'}
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  {customPages.map((pg, idx) => (
+                    <div
+                      key={pg.id || idx}
+                      className="card"
+                      style={{ borderLeft: `4px solid ${pg.accentColor || '#7b1e2b'}`, padding: '1rem' }}
+                    >
+                      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                          <span className="badge badge-success">P{12 + idx}</span>
+                          <strong style={{ color: 'var(--primary)' }}>{pg.title || `Custom Page ${idx + 1}`}</strong>
+                          {pg.sourceEntryId && (
+                            <span className="badge badge-info">E-Patrika #{pg.sourceEntryId}</span>
+                          )}
+                        </div>
+                        <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            disabled={idx === 0}
+                            onClick={() => handleMoveCustomPage(idx, -1)}
+                            title="Move Up"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            disabled={idx === customPages.length - 1}
+                            onClick={() => handleMoveCustomPage(idx, 1)}
+                            title="Move Down"
+                          >
+                            ↓
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            style={{ color: 'var(--danger)', borderColor: 'var(--danger)' }}
+                            onClick={() => handleRemoveCustomPage(idx)}
+                          >
+                            {lang === 'hi' ? 'हटाएं' : 'Remove'}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-2">
+                        <Field label="Page Title (English / Main)" value={pg.title} onChange={(v) => handleUpdateCustomPage(idx, 'title', v)} />
+                        <Field label="Subtitle (Hindi)" value={pg.subtitleHi} onChange={(v) => handleUpdateCustomPage(idx, 'subtitleHi', v)} />
+                        <Field label="Header Section (English)" value={pg.sectionEn} onChange={(v) => handleUpdateCustomPage(idx, 'sectionEn', v)} />
+                        <Field label="Header Section (Hindi)" value={pg.sectionHi} onChange={(v) => handleUpdateCustomPage(idx, 'sectionHi', v)} />
+                        <Field label="Top Pill Badge" value={pg.badge} onChange={(v) => handleUpdateCustomPage(idx, 'badge', v)} />
+                        <Field label="Author / Credit Line" value={pg.author} onChange={(v) => handleUpdateCustomPage(idx, 'author', v)} />
+                        <div className="form-group" style={{ marginBottom: '0.7rem' }}>
+                          <label className="form-label" style={{ fontSize: '0.82rem' }}>Page Layout</label>
+                          <select
+                            className="form-control"
+                            value={pg.layout || 'editorial'}
+                            onChange={(e) => handleUpdateCustomPage(idx, 'layout', e.target.value)}
+                          >
+                            <option value="editorial">Editorial (Article / Story)</option>
+                            <option value="poetry">Poetry (Centered Framed Box)</option>
+                            <option value="photo-feature">Photo Feature (Large Image + Caption)</option>
+                            <option value="showcase">Showcase (Side-by-Side Grid)</option>
+                          </select>
+                        </div>
+                        <div className="form-group" style={{ marginBottom: '0.7rem' }}>
+                          <label className="form-label" style={{ fontSize: '0.82rem' }}>Accent Color</label>
+                          <select
+                            className="form-control"
+                            value={pg.accentColor || '#7b1e2b'}
+                            onChange={(e) => handleUpdateCustomPage(idx, 'accentColor', e.target.value)}
+                          >
+                            <option value="#7b1e2b">Royal Maroon (#7b1e2b)</option>
+                            <option value="#1e6091">Academic Blue (#1e6091)</option>
+                            <option value="#15803d">Eco Green (#15803d)</option>
+                            <option value="#b45309">Heritage Gold (#b45309)</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <ImageField
+                        label="Page Photo (Optional)"
+                        value={pg.photo}
+                        onChange={(v) => handleUpdateCustomPage(idx, 'photo', v)}
+                        onUpload={(f) => handleUploadCustomPageImage(idx, f)}
+                        uploading={uploadingSlot === `customPages.${idx}.photo`}
+                      />
+                      <Field label="Main Content / Poem / Article" value={pg.body} onChange={(v) => handleUpdateCustomPage(idx, 'body', v)} multiline rows={4} />
+                      <Field label="Secondary Note / Hindi Translation (Optional)" value={pg.bodyHi} onChange={(v) => handleUpdateCustomPage(idx, 'bodyHi', v)} multiline rows={3} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
         {activeTab === 'backCover' && (
           <div>
-            <h3 style={{ marginTop: 0 }}>Back Cover &amp; Editorial Board (Page 12)</h3>
+            <h3 style={{ marginTop: 0 }}>Back Cover &amp; Editorial Board (Page {12 + ((content.customPages || []).length)})</h3>
             <div className="grid grid-2">
               <Field label="Official Box Heading" value={content.backCover.officialTitle} onChange={(v) => updateField('backCover', 'officialTitle', v)} />
               <Field label="Safety Box Heading" value={content.backCover.safetyTitle} onChange={(v) => updateField('backCover', 'safetyTitle', v)} />

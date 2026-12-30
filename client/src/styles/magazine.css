@@ -221,11 +221,17 @@
 }
 
 .mag-pg-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 24px;
   background: #7b1e2b;
   color: #fff;
   font-weight: 800;
   font-size: 0.72rem;
-  padding: 0.16rem 0.58rem;
+  line-height: 1;
+  padding: 0 0.55rem;
   border-radius: 999px;
 }
 
@@ -240,6 +246,94 @@
   justify-content: space-between;
   padding: 1.15rem;
   overflow: hidden;
+}
+
+.mag-back-cover-inner {
+  justify-content: space-evenly;
+  gap: 0.85rem;
+  padding: 1.65rem 1.35rem;
+}
+
+.mag-cover-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #d97706;
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1.2;
+  padding: 0.3rem 0.72rem;
+  border-radius: 999px;
+  letter-spacing: 0.06em;
+}
+
+.mag-cover-top-right {
+  font-size: 0.66rem;
+  color: #fef3c7;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.mag-cover-title-hi {
+  font-size: clamp(2.4rem, 5vw, 3.3rem);
+  font-weight: 800;
+  color: #fef3c7;
+  line-height: 1.05;
+}
+
+.mag-cover-title-en {
+  font-family: Georgia, serif;
+  font-size: clamp(1.9rem, 4vw, 2.7rem);
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.mag-cover-subtitle {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #fef3c7;
+  font-weight: 600;
+}
+
+.mag-photo-hero {
+  height: 165px;
+}
+
+.mag-photo-tall {
+  height: 195px;
+}
+
+.mag-photo-grid {
+  height: 140px;
+}
+
+.mag-pct-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fef3c7;
+  font-weight: 800;
+  font-size: 0.82rem;
+  line-height: 1.2;
+  padding: 0.28rem 0.8rem;
+  border-radius: 999px;
+}
+
+.mag-author-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.9rem;
+  background: #f9ebed;
+  color: #7b1e2b;
+  font-weight: 700;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  padding: 0.36rem 0.95rem;
+  border-radius: 999px;
 }
 
 .mag-cover-photo-wrap {
@@ -314,13 +408,16 @@
 }
 
 .mag-tag {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   align-self: flex-start;
   font-size: 0.66rem;
   font-weight: 800;
+  line-height: 1.2;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  padding: 0.22rem 0.62rem;
+  padding: 0.28rem 0.7rem;
   border-radius: 999px;
 }
 
@@ -493,28 +590,330 @@
   }
 }
 
-/* Print support: render current page(s) cleanly on A4 */
+/* Print-only 12-page deck (hidden on screen) */
+.mag-print-deck {
+  display: none;
+}
+
+/* Off-screen rendering mode used when generating downloadable PDF */
+.mag-print-deck.is-capturing-pdf {
+  display: block;
+  position: fixed;
+  left: -12000px;
+  top: 0;
+  width: 794px;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: #ffffff;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-page {
+  width: 794px;
+  height: 1123px;
+  min-height: 1123px;
+  max-height: 1123px;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+  border: none;
+  animation: none;
+  margin: 0;
+  overflow: hidden;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-body {
+  overflow: hidden;
+  padding: 28px 38px 26px;
+  gap: 20px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-top-stripe {
+  height: 10px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-running-head {
+  padding: 15px 38px 12px;
+  font-size: 13px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-running-foot {
+  padding: 12px 38px 16px;
+  font-size: 12.5px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-pg-badge {
+  min-width: 36px;
+  height: 30px;
+  font-size: 13px;
+  padding: 0 11px;
+  line-height: 1;
+}
+
+/* Balanced A4 Cover & Back Cover */
+.mag-print-deck.is-capturing-pdf .mag-cover-inner {
+  margin: 22px;
+  padding: 34px 32px;
+  border-width: 1.5px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-cover-badge {
+  font-size: 12.5px;
+  padding: 7px 16px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-cover-top-right {
+  font-size: 13px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-cover-title-hi {
+  font-size: 62px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-cover-title-en {
+  font-size: 52px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-cover-subtitle {
+  font-size: 15px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-cover-photo-wrap {
+  margin: 18px -32px;
+  height: 550px;
+  min-height: 550px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-cover-pills {
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-cover-pill {
+  font-size: 13.5px;
+  padding: 10px 12px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-back-cover-inner {
+  justify-content: space-evenly;
+  padding: 46px 38px;
+  gap: 24px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-back-box {
+  padding: 20px 24px;
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+/* Balanced A4 Inner Typography, Cards & Photos */
+.mag-print-deck.is-capturing-pdf .mag-kicker {
+  font-size: 12.5px;
+  letter-spacing: 0.11em;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-title {
+  font-size: 32px;
+  margin-top: 4px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-subtitle-hi {
+  font-size: 16.5px;
+  margin-top: 3px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-tag {
+  font-size: 12px;
+  padding: 6px 14px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-grid-2 {
+  gap: 16px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-card {
+  padding: 20px 24px;
+  border-radius: 12px;
+  font-size: 14.5px !important;
+  line-height: 1.6 !important;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-toc-item {
+  padding: 18px 20px;
+  gap: 14px;
+  border-radius: 10px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-toc-num {
+  font-size: 22px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-toc-item strong {
+  font-size: 15px !important;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-toc-item span span {
+  font-size: 13.5px !important;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-stat-val {
+  font-size: 34px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-quote-bar {
+  padding: 16px 22px;
+  font-size: 15px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-poem-box {
+  padding: 46px 38px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-poem-box h3 {
+  font-size: 30px !important;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-poem-box p {
+  font-size: 19px !important;
+  line-height: 2.05 !important;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-author-pill {
+  font-size: 14.5px;
+  padding: 8px 20px;
+  margin-top: 22px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-pct-pill {
+  font-size: 15.5px;
+  padding: 7px 18px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-photo-hero {
+  height: 280px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-photo-tall {
+  height: 340px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-photo-grid {
+  height: 245px;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-card p {
+  font-size: 14px !important;
+  line-height: 1.58 !important;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-card strong {
+  font-size: 15.5px !important;
+}
+
+.mag-print-deck.is-capturing-pdf .mag-card span {
+  font-size: 13px !important;
+}
+
+/* Print support: print ONLY the 12-page E-Patrika with full colors and images on A4 */
 @media print {
-  .utility-bar,
-  .site-header,
-  .site-footer,
-  .mag-header-bar,
-  .mag-toolbar,
-  .mag-thumbs,
-  .chatbot-fab {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html,
+  body.has-magazine-reader {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.has-magazine-reader .scroll-progress-bar,
+  body.has-magazine-reader .utility-bar,
+  body.has-magazine-reader .identity-header,
+  body.has-magazine-reader .main-nav-bar,
+  body.has-magazine-reader .chatbot-root,
+  body.has-magazine-reader .chatbot-fab,
+  body.has-magazine-reader .site-footer,
+  body.has-magazine-reader main > :not(.mag-section),
+  body.has-magazine-reader .mag-header-bar,
+  body.has-magazine-reader .mag-shell,
+  body.has-magazine-reader .mag-toolbar,
+  body.has-magazine-reader .mag-thumbs {
     display: none !important;
   }
-  .mag-shell {
-    border: none;
-    box-shadow: none;
-    padding: 0;
-    background: #fff;
-  }
-  .mag-page {
-    box-shadow: none;
-    border: 1px solid #ddd;
-    break-inside: avoid;
-    max-width: 100%;
+
+  body.has-magazine-reader main,
+  body.has-magazine-reader .page-view-enter {
+    animation: none !important;
+    transform: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
     width: 100% !important;
+  }
+
+  body.has-magazine-reader .mag-section {
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.has-magazine-reader .mag-print-deck {
+    display: block !important;
+    width: 210mm !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+  }
+
+  body.has-magazine-reader .mag-print-deck .mag-page {
+    width: 210mm !important;
+    height: 297mm !important;
+    min-height: 297mm !important;
+    max-height: 297mm !important;
+    aspect-ratio: auto !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+    animation: none !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    break-after: page !important;
+    page-break-after: always !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.has-magazine-reader .mag-print-deck .mag-page:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+
+  body.has-magazine-reader .mag-print-deck .mag-body {
+    overflow: hidden !important;
+  }
+
+  body.has-magazine-reader .mag-print-deck img {
+    visibility: visible !important;
+    opacity: 1 !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.has-magazine-reader .mag-print-deck .mag-cover-photo-wrap::after,
+  body.has-magazine-reader .mag-print-deck .mag-top-stripe,
+  body.has-magazine-reader .mag-print-deck .mag-page--dark,
+  body.has-magazine-reader .mag-print-deck .mag-pg-badge,
+  body.has-magazine-reader .mag-print-deck .mag-tag,
+  body.has-magazine-reader .mag-print-deck .mag-card {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 }

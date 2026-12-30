@@ -375,7 +375,7 @@ const STAFF_DIRECTORY_ROLES = ['PRINCIPAL', 'VICE_PRINCIPAL', 'TEACHER', 'COMPUT
 // 0c. Digital Magazine Content Editor & Power Transfer (Admin or delegated Magazine Editor)
 router.get('/magazine', requireMagazineEditor, async (req, res) => {
   try {
-    const [magRes, staffRes] = await Promise.all([
+    const [magRes, staffRes, epatrikaRes] = await Promise.all([
       pool.query(
         `SELECT m.edition_key, m.content_json, m.updated_at, u.name AS updated_by_name, u.email AS updated_by_email
          FROM magazine_content m
@@ -391,6 +391,12 @@ router.get('/magazine', requireMagazineEditor, async (req, res) => {
              ORDER BY id ASC`
           )
         : Promise.resolve({ rows: [] }),
+      pool.query(
+        `SELECT id, student_name, class_grade, entry_type, title_en, title_hi, content, media_url, status, created_at
+         FROM epatrika_entries
+         WHERE status = 'APPROVED'
+         ORDER BY created_at DESC`
+      ),
     ]);
 
     const row = magRes.rows[0];
@@ -400,6 +406,7 @@ router.get('/magazine', requireMagazineEditor, async (req, res) => {
       updatedAt: row ? row.updated_at : null,
       updatedBy: row?.updated_by_name ? `${row.updated_by_name} (${row.updated_by_email})` : null,
       staff: staffRes.rows,
+      epatrikaEntries: epatrikaRes.rows,
     });
   } catch (err) {
     console.error('Admin magazine GET error:', err);
@@ -476,6 +483,129 @@ router.post(
     }
   }
 );
+
+// Transfer an E-Patrika entry into the Digital Magazine as a new customizable page
+router.post('/magazine/transfer-epatrika', requireMagazineEditor, async (req, res) => {
+  try {
+    const entryId = Number(req.body?.entryId);
+    if (!Number.isInteger(entryId) || entryId <= 0) {
+      return res.status(400).json({ error: 'Valid E-Patrika entryId is required.' });
+    }
+
+    const entryRes = await pool.query(
+      `SELECT id, student_name, class_grade, entry_type, title_en, title_hi, content, media_url, status
+       FROM epatrika_entries
+       WHERE id = $1`,
+      [entryId]
+    );
+    const entry = entryRes.rows[0];
+    if (!entry) {
+      return res.status(404).json({ error: 'E-Patrika entry not found.' });
+    }
+
+    const magRes = await pool.query(
+      'SELECT content_json FROM magazine_content WHERE edition_key = $1',
+      ['udaan-2026-27']
+    );
+    const currentContent = magRes.rows[0]?.content_json
+      ? { ...DEFAULT_MAGAZINE_CONTENT, ...magRes.rows[0].content_json }
+      : { ...DEFAULT_MAGAZINE_CONTENT };
+    const existingCustomPages = Array.isArray(currentContent.customPages)
+      ? [...currentContent.customPages]
+      : [];
+
+    if (existingCustomPages.some((p) => Number(p?.sourceEntryId) === entryId)) {
+      return res.status(409).json({
+        error: 'This E-Patrika entry has already been transferred to the magazine.',
+        alreadyTransferred: true,
+      });
+    }
+
+    const entryType = String(entry.entry_type || 'FEATURE').toUpperCase();
+    const typeMeta = {
+      POEM: {
+        sectionEn: 'E-Patrika Poetry',
+        sectionHi: 'कविता व सृजन',
+        badge: 'E-PATRIKA • POETRY',
+        layout: 'poetry',
+        accentColor: '#7b1e2b',
+      },
+      ESSAY: {
+        sectionEn: 'E-Patrika Essay',
+        sectionHi: 'निबंध व विचार',
+        badge: 'E-PATRIKA • ESSAY',
+        layout: entry.media_url ? 'photo-feature' : 'editorial',
+        accentColor: '#1e6091',
+      },
+      SCIENCE_MODEL: {
+        sectionEn: 'Science Model',
+        sectionHi: 'विज्ञान मॉडल',
+        badge: 'E-PATRIKA • INNOVATION',
+        layout: entry.media_url ? 'photo-feature' : 'editorial',
+        accentColor: '#15803d',
+      },
+      ARTWORK: {
+        sectionEn: 'Student Artwork',
+        sectionHi: 'छात्रा कलाकृति',
+        badge: 'E-PATRIKA • ARTWORK',
+        layout: entry.media_url ? 'photo-feature' : 'showcase',
+        accentColor: '#b45309',
+      },
+    };
+    const meta = typeMeta[entryType] || {
+      sectionEn: 'Student Feature',
+      sectionHi: 'ई-पत्रिका रचना',
+      badge: `E-PATRIKA • ${entryType.replace(/_/g, ' ')}`,
+      layout: entry.media_url ? 'photo-feature' : 'editorial',
+      accentColor: '#7b1e2b',
+    };
+
+    const newPage = {
+      id: `pg-${Date.now()}-${entry.id}`,
+      sourceEntryId: entry.id,
+      sectionEn: meta.sectionEn,
+      sectionHi: meta.sectionHi,
+      badge: meta.badge,
+      title: entry.title_en || entry.title_hi || 'Student Feature',
+      subtitleHi: entry.title_hi || '',
+      layout: meta.layout,
+      photo: entry.media_url || '',
+      body: entry.content || '',
+      bodyHi: '',
+      author: `— ${entry.student_name}${entry.class_grade ? ` | ${entry.class_grade}` : ''}`,
+      accentColor: meta.accentColor,
+    };
+
+    const nextContent = {
+      ...currentContent,
+      customPages: [...existingCustomPages, newPage],
+    };
+
+    const { rows } = await pool.query(
+      `INSERT INTO magazine_content (edition_key, content_json, updated_by, updated_at)
+       VALUES ($1, $2::jsonb, $3, NOW())
+       ON CONFLICT (edition_key)
+       DO UPDATE SET content_json = EXCLUDED.content_json,
+                     updated_by = EXCLUDED.updated_by,
+                     updated_at = NOW()
+       RETURNING content_json, updated_at`,
+      ['udaan-2026-27', JSON.stringify(nextContent), req.user.id]
+    );
+
+    const newPageNumber = 11 + nextContent.customPages.length;
+    return res.status(201).json({
+      transferred: true,
+      page: newPage,
+      pageNumber: newPageNumber,
+      totalPages: 12 + nextContent.customPages.length,
+      content: rows[0].content_json,
+      updatedAt: rows[0].updated_at,
+    });
+  } catch (err) {
+    console.error('Transfer E-Patrika to magazine error:', err);
+    return res.status(500).json({ error: 'Failed to transfer E-Patrika entry to magazine.' });
+  }
+});
 
 // Transfer/delegate Digital Magazine editor power to a staff member (Super Admin only)
 router.post('/magazine/transfer-editor', requireSuperAdmin, async (req, res) => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { apiRequest, getStoredUser } from '../../utils/api';
@@ -9,11 +9,169 @@ function mergeMagazineContent(remote) {
   if (!remote || typeof remote !== 'object') return DEFAULT_MAGAZINE_CONTENT;
   const merged = { ...DEFAULT_MAGAZINE_CONTENT };
   Object.keys(DEFAULT_MAGAZINE_CONTENT).forEach((key) => {
-    if (remote[key] && typeof remote[key] === 'object' && !Array.isArray(remote[key])) {
+    if (key === 'customPages') {
+      merged.customPages = Array.isArray(remote.customPages) ? remote.customPages : [];
+    } else if (remote[key] && typeof remote[key] === 'object' && !Array.isArray(remote[key])) {
       merged[key] = { ...DEFAULT_MAGAZINE_CONTENT[key], ...remote[key] };
     }
   });
   return merged;
+}
+
+function buildDynamicTocItems(content) {
+  const baseItems = Array.isArray(content.toc?.items)
+    ? content.toc.items.filter((item) => item.page >= 1 && item.page <= 11)
+    : DEFAULT_MAGAZINE_CONTENT.toc.items.filter((item) => item.page >= 1 && item.page <= 11);
+  const customPages = Array.isArray(content.customPages) ? content.customPages : [];
+  const customItems = customPages.map((pg, idx) => {
+    const pageNum = 12 + idx;
+    return {
+      page: pageNum,
+      num: String(pageNum).padStart(2, '0'),
+      en: pg.title || pg.sectionEn || `Custom Page ${idx + 1}`,
+      hi: pg.subtitleHi || pg.sectionHi || `अतिरिक्त पृष्ठ ${idx + 1}`,
+    };
+  });
+  const backCoverNum = 12 + customPages.length;
+  const baseBack = (content.toc?.items || DEFAULT_MAGAZINE_CONTENT.toc.items).find((item) => item.page === 12);
+  return [
+    ...baseItems,
+    ...customItems,
+    {
+      page: backCoverNum,
+      num: String(backCoverNum).padStart(2, '0'),
+      en: baseBack?.en || 'Back Cover & Credits',
+      hi: baseBack?.hi || 'संपर्क व संपादन मंडल',
+    },
+  ];
+}
+
+function CustomMagazinePageView({ pageNumber, page, meta }) {
+  const accent = page.accentColor || '#7b1e2b';
+  const layout = page.layout || 'editorial';
+  const sectionEn = page.sectionEn || 'Student Corner';
+  const sectionHi = page.sectionHi || 'छात्र कोना';
+
+  return (
+    <PageChrome num={pageNumber} sectionEn={sectionEn} sectionHi={sectionHi} meta={meta}>
+      {page.badge && (
+        <span className="mag-tag mag-tag-maroon" style={{ color: accent, background: '#f9ebed' }}>
+          {page.badge}
+        </span>
+      )}
+      <div>
+        <h2 className="mag-title" style={{ color: accent }}>{page.title || 'Untitled Page'}</h2>
+        {page.subtitleHi && <p className="mag-subtitle-hi">{page.subtitleHi}</p>}
+      </div>
+
+      {layout === 'poetry' && (
+        <>
+          <div className="mag-poem-box" style={{ borderColor: accent }}>
+            {page.photo && (
+              <img
+                src={page.photo}
+                alt={page.title || 'Poetry'}
+                className="mag-photo mag-photo-grid"
+                style={{ marginBottom: '0.85rem' }}
+                loading="eager"
+                decoding="sync"
+              />
+            )}
+            <p style={{ margin: 0, fontSize: '0.96rem', lineHeight: 1.9, fontWeight: 500, color: '#241619', whiteSpace: 'pre-line' }}>
+              {page.body}
+            </p>
+            {page.author && <div className="mag-author-pill">{page.author}</div>}
+          </div>
+          {page.bodyHi && (
+            <div className="mag-card" style={{ background: '#f9ebed', fontSize: '0.75rem', lineHeight: 1.5, marginTop: 'auto' }}>
+              <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{page.bodyHi}</p>
+            </div>
+          )}
+        </>
+      )}
+
+      {layout === 'photo-feature' && (
+        <>
+          {page.photo && (
+            <img
+              src={page.photo}
+              alt={page.title || 'Feature photo'}
+              className="mag-photo mag-photo-tall"
+              loading="eager"
+              decoding="sync"
+            />
+          )}
+          <div className="mag-card" style={{ borderTop: `4px solid ${accent}`, fontSize: '0.76rem', lineHeight: 1.58 }}>
+            {page.body && <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{page.body}</p>}
+            {page.bodyHi && <p style={{ margin: page.body ? '0.5rem 0 0' : 0, color: '#5c494d', whiteSpace: 'pre-line' }}>{page.bodyHi}</p>}
+          </div>
+          {page.author && (
+            <div className="mag-quote-bar" style={{ marginTop: 'auto' }}>
+              <strong style={{ color: accent }}>{page.author}</strong>
+            </div>
+          )}
+        </>
+      )}
+
+      {layout === 'showcase' && (
+        <>
+          <div className="mag-grid-2">
+            {page.photo && (
+              <img
+                src={page.photo}
+                alt={page.title || 'Showcase'}
+                className="mag-photo mag-photo-grid"
+                loading="eager"
+                decoding="sync"
+              />
+            )}
+            <div className="mag-card" style={{ borderLeft: `4px solid ${accent}`, fontSize: '0.75rem', lineHeight: 1.55 }}>
+              {page.body && <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{page.body}</p>}
+            </div>
+          </div>
+          {page.bodyHi && (
+            <div className="mag-card" style={{ background: '#f9ebed', fontSize: '0.75rem', lineHeight: 1.55 }}>
+              <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{page.bodyHi}</p>
+            </div>
+          )}
+          {page.author && (
+            <div className="mag-quote-bar" style={{ marginTop: 'auto' }}>
+              <strong style={{ color: accent }}>{page.author}</strong>
+            </div>
+          )}
+        </>
+      )}
+
+      {layout === 'editorial' && (
+        <>
+          {page.photo && (
+            <img
+              src={page.photo}
+              alt={page.title || 'Editorial photo'}
+              className="mag-photo mag-photo-hero"
+              loading="eager"
+              decoding="sync"
+            />
+          )}
+          {page.body && (
+            <div className="mag-card" style={{ borderTop: `4px solid ${accent}`, fontSize: '0.76rem', lineHeight: 1.6 }}>
+              <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{page.body}</p>
+            </div>
+          )}
+          {page.bodyHi && (
+            <div className="mag-card" style={{ background: '#f9ebed', borderLeft: `4px solid ${accent}`, fontSize: '0.75rem', lineHeight: 1.6 }}>
+              <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{page.bodyHi}</p>
+            </div>
+          )}
+          {page.author && (
+            <div className="mag-quote-bar" style={{ marginTop: 'auto' }}>
+              <strong style={{ color: accent }}>{page.author}</strong>
+            </div>
+          )}
+        </>
+      )}
+    </PageChrome>
+  );
 }
 
 function PageChrome({ num, sectionEn, sectionHi, meta, children }) {
@@ -35,6 +193,60 @@ function PageChrome({ num, sectionEn, sectionHi, meta, children }) {
 
 function MagazinePageView({ pageNumber, content, onJump }) {
   const { meta, cover, toc, principal, heritage, ict, stem, safetySports, toppers, poetry, innovation, scholarships, backCover } = content;
+  const customPages = Array.isArray(content.customPages) ? content.customPages : [];
+  const totalPages = 12 + customPages.length;
+  const dynamicTocItems = buildDynamicTocItems(content);
+
+  if (pageNumber >= 12 && pageNumber < totalPages) {
+    const customPage = customPages[pageNumber - 12];
+    if (customPage) {
+      return <CustomMagazinePageView pageNumber={pageNumber} page={customPage} meta={meta} />;
+    }
+  }
+
+  if (pageNumber === totalPages) {
+    const copyrightText = (backCover.copyright || `© 2026–27 PM SHRI GGHS Dabra (M.P.) • Page ${totalPages} of ${totalPages}`)
+      .replace(/Page\s+\d+\s+of\s+\d+/i, `Page ${totalPages} of ${totalPages}`);
+    return (
+      <article className="mag-page mag-page--dark" aria-label={`Page ${totalPages} — Back Cover`}>
+        <div className="mag-cover-inner mag-back-cover-inner">
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#fef3c7' }}>{meta.titleHi} • {meta.titleEn}</div>
+            <div style={{ fontSize: '0.66rem', letterSpacing: '0.12em', color: '#e8d2d5', fontWeight: 700, marginTop: '0.25rem' }}>
+              ANNUAL DIGITAL SCHOOL MAGAZINE | {meta.edition}
+            </div>
+            <div style={{ width: '90px', height: '2px', background: '#f59e0b', margin: '0.65rem auto' }} />
+            <div style={{ fontSize: '0.88rem', fontWeight: 700 }}>{meta.schoolNameHi}</div>
+            <div style={{ fontFamily: 'Georgia, serif', fontSize: '0.92rem', color: '#fef3c7', marginTop: '0.15rem' }}>{meta.schoolNameEn}</div>
+            <div style={{ fontSize: '0.72rem', color: '#e8d2d5' }}>{meta.locationLine}</div>
+          </div>
+
+          <div className="mag-grid-2">
+            <div className="mag-back-box" style={{ whiteSpace: 'pre-line' }}>
+              <strong style={{ color: '#fef3c7', fontSize: '0.68rem', letterSpacing: '0.08em', display: 'block', marginBottom: '0.3rem' }}>{backCover.officialTitle}</strong>
+              {backCover.officialDetails}
+            </div>
+            <div className="mag-back-box" style={{ whiteSpace: 'pre-line' }}>
+              <strong style={{ color: '#fef3c7', fontSize: '0.68rem', letterSpacing: '0.08em', display: 'block', marginBottom: '0.3rem' }}>{backCover.safetyTitle}</strong>
+              {backCover.safetyDetails}
+            </div>
+          </div>
+
+          <div className="mag-back-box" style={{ whiteSpace: 'pre-line' }}>
+            <strong style={{ color: '#fef3c7', fontSize: '0.68rem', letterSpacing: '0.08em', display: 'block', marginBottom: '0.3rem' }}>{backCover.editorialTitle}</strong>
+            {backCover.editorialDetails}
+          </div>
+
+          <div style={{ background: 'rgba(217, 119, 6, 0.22)', borderRadius: '10px', padding: '0.65rem', textAlign: 'center' }}>
+            <div style={{ fontWeight: 700, color: '#fef3c7', fontSize: '0.92rem' }}>{backCover.mottoHi}</div>
+            <div style={{ fontSize: '0.7rem', color: '#fff', marginTop: '0.15rem' }}>{backCover.mottoEn}</div>
+          </div>
+
+          <div style={{ textAlign: 'center', fontSize: '0.66rem', color: '#d6bec2' }}>{copyrightText}</div>
+        </div>
+      </article>
+    );
+  }
 
   switch (pageNumber) {
     case 1:
@@ -43,25 +255,25 @@ function MagazinePageView({ pageNumber, content, onJump }) {
           <div className="mag-cover-inner">
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <span style={{ background: '#d97706', color: '#fff', fontSize: '0.66rem', fontWeight: 800, padding: '0.24rem 0.65rem', borderRadius: '999px', letterSpacing: '0.06em' }}>
+                <span className="mag-cover-badge">
                   {cover.badge}
                 </span>
-                <span style={{ fontSize: '0.66rem', color: '#fef3c7', fontWeight: 700, letterSpacing: '0.05em' }}>
+                <span className="mag-cover-top-right">
                   {cover.topRight}
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.8rem', marginTop: '0.65rem', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 'clamp(2.4rem, 5vw, 3.3rem)', fontWeight: 800, color: '#fef3c7', lineHeight: 1.05 }}>{meta.titleHi}</span>
-                <span style={{ fontFamily: 'Georgia, serif', fontSize: 'clamp(1.9rem, 4vw, 2.7rem)', fontWeight: 800, color: '#ffffff', letterSpacing: '0.06em', lineHeight: 1 }}>{meta.titleEn}</span>
+                <span className="mag-cover-title-hi">{meta.titleHi}</span>
+                <span className="mag-cover-title-en">{meta.titleEn}</span>
               </div>
-              <div style={{ height: '1.5px', background: 'rgba(245, 158, 11, 0.7)', margin: '0.45rem 0' }} />
-              <p style={{ margin: 0, fontSize: '0.78rem', color: '#fef3c7', fontWeight: 600 }}>
+              <div style={{ height: '1.5px', background: 'rgba(245, 158, 11, 0.7)', margin: '0.55rem 0' }} />
+              <p className="mag-cover-subtitle">
                 {meta.subtitle}
               </p>
             </div>
 
             <div className="mag-cover-photo-wrap">
-              <img src={cover.photo || '/assets/featured/faculty-wall.webp'} alt="PM SHRI GGHS Dabra Campus Cover" />
+              <img src={cover.photo || '/assets/featured/faculty-wall.webp'} alt="PM SHRI GGHS Dabra Campus Cover" loading="eager" decoding="sync" />
             </div>
 
             <div>
@@ -90,7 +302,7 @@ function MagazinePageView({ pageNumber, content, onJump }) {
             <p className="mag-subtitle-hi">{toc.subtitleHi}</p>
           </div>
           <div className="mag-grid-2">
-            {(toc.items || []).map((item) => (
+            {dynamicTocItems.map((item) => (
               <button
                 key={item.page}
                 type="button"
@@ -132,14 +344,17 @@ function MagazinePageView({ pageNumber, content, onJump }) {
           <img
             src={principal.heroPhoto || '/assets/featured/principal-desk.webp'}
             alt={principal.nameLine}
-            className="mag-photo"
-            style={{ height: '165px' }}
+            className="mag-photo mag-photo-hero"
+            loading="eager"
+            decoding="sync"
           />
           <div className="mag-card" style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', padding: '0.5rem 0.7rem' }}>
             <img
               src={principal.avatarPhoto || '/assets/featured/principal-avatar.webp'}
               alt={principal.nameLine}
               style={{ width: '42px', height: '42px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+              loading="eager"
+              decoding="sync"
             />
             <div>
               <strong style={{ display: 'block', fontSize: '0.84rem', color: '#7b1e2b' }}>{principal.nameLine}</strong>
@@ -174,8 +389,9 @@ function MagazinePageView({ pageNumber, content, onJump }) {
           <img
             src={heritage.photo || '/assets/featured/faculty-wall.webp'}
             alt="School Heritage"
-            className="mag-photo"
-            style={{ height: '165px' }}
+            className="mag-photo mag-photo-hero"
+            loading="eager"
+            decoding="sync"
           />
           <div className="mag-card" style={{ fontSize: '0.74rem', lineHeight: 1.5 }}>
             <p style={{ margin: '0 0 0.35rem', whiteSpace: 'pre-line' }}>{heritage.bodyEn}</p>
@@ -204,7 +420,7 @@ function MagazinePageView({ pageNumber, content, onJump }) {
             <h2 className="mag-title">{ict.title}</h2>
             <p className="mag-subtitle-hi">{ict.subtitleHi}</p>
           </div>
-          <img src={ict.photo || '/assets/featured/pillar-ict.webp'} alt={ict.title} className="mag-photo" style={{ height: '195px' }} />
+          <img src={ict.photo || '/assets/featured/pillar-ict.webp'} alt={ict.title} className="mag-photo mag-photo-tall" loading="eager" decoding="sync" />
           <div className="mag-card" style={{ fontSize: '0.75rem', lineHeight: 1.5 }}>
             <p style={{ margin: '0 0 0.35rem', whiteSpace: 'pre-line' }}>{ict.bodyEn}</p>
             <p style={{ margin: 0, color: '#5c494d', whiteSpace: 'pre-line' }}>{ict.bodyHi}</p>
@@ -228,7 +444,7 @@ function MagazinePageView({ pageNumber, content, onJump }) {
             <h2 className="mag-title">{stem.title}</h2>
             <p className="mag-subtitle-hi">{stem.subtitleHi}</p>
           </div>
-          <img src={stem.photo || '/assets/featured/pillar-stem.webp'} alt={stem.title} className="mag-photo" style={{ height: '195px' }} />
+          <img src={stem.photo || '/assets/featured/pillar-stem.webp'} alt={stem.title} className="mag-photo mag-photo-tall" loading="eager" decoding="sync" />
           {(stem.labs || []).map((lab, i) => (
             <div key={`${lab.titleEn}-${i}`} className="mag-card" style={{ borderLeft: `4px solid ${lab.color || '#7b1e2b'}` }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem' }}>
@@ -250,7 +466,7 @@ function MagazinePageView({ pageNumber, content, onJump }) {
             <p className="mag-subtitle-hi">{safetySports.subtitleHi}</p>
           </div>
           <div className="mag-grid-2">
-            <img src={safetySports.safetyPhoto || '/assets/featured/pillar-safety.webp'} alt={safetySports.safetyTitle} className="mag-photo" style={{ height: '140px' }} />
+            <img src={safetySports.safetyPhoto || '/assets/featured/pillar-safety.webp'} alt={safetySports.safetyTitle} className="mag-photo mag-photo-grid" loading="eager" decoding="sync" />
             <div className="mag-card" style={{ borderTop: '3px solid #7b1e2b' }}>
               <strong style={{ fontFamily: 'Georgia, serif', color: '#7b1e2b', fontSize: '0.84rem' }}>{safetySports.safetyTitle}</strong>
               <p style={{ margin: '0.25rem 0 0.4rem', fontSize: '0.7rem', lineHeight: 1.42 }}>{safetySports.safetyDesc}</p>
@@ -261,7 +477,7 @@ function MagazinePageView({ pageNumber, content, onJump }) {
               <p style={{ margin: '0.25rem 0 0.4rem', fontSize: '0.7rem', lineHeight: 1.42 }}>{safetySports.sportsDesc}</p>
               <span className="mag-tag mag-tag-green">{safetySports.sportsBadge}</span>
             </div>
-            <img src={safetySports.sportsPhoto || '/assets/featured/pillar-sports.webp'} alt={safetySports.sportsTitle} className="mag-photo" style={{ height: '140px' }} />
+            <img src={safetySports.sportsPhoto || '/assets/featured/pillar-sports.webp'} alt={safetySports.sportsTitle} className="mag-photo mag-photo-grid" loading="eager" decoding="sync" />
           </div>
           <div className="mag-card" style={{ background: '#4e111a', color: '#fff', border: 'none', marginTop: 'auto' }}>
             <p className="mag-kicker" style={{ color: '#fef3c7', marginBottom: '0.4rem' }}>{safetySports.vocationalTitle}</p>
@@ -300,7 +516,7 @@ function MagazinePageView({ pageNumber, content, onJump }) {
                 </div>
                 <strong style={{ fontFamily: 'Georgia, serif', fontSize: '0.84rem', display: 'block' }}>{tp.name}</strong>
                 <span style={{ fontSize: '0.68rem', color: '#5c494d', display: 'block', margin: '0.12rem 0 0.4rem' }}>{tp.classLabel}</span>
-                <span style={{ display: 'inline-block', background: '#fef3c7', color: tp.color || '#7b1e2b', fontWeight: 800, fontSize: '0.82rem', padding: '0.2rem 0.75rem', borderRadius: '999px' }}>
+                <span className="mag-pct-pill" style={{ color: tp.color || '#7b1e2b' }}>
                   {tp.pct}
                 </span>
               </div>
@@ -328,7 +544,7 @@ function MagazinePageView({ pageNumber, content, onJump }) {
             <p style={{ margin: 0, fontSize: '0.95rem', lineHeight: 1.9, fontWeight: 500, color: '#241619', whiteSpace: 'pre-line' }}>
               {poetry.poemBody}
             </p>
-            <div style={{ display: 'inline-block', marginTop: '0.9rem', background: '#f9ebed', color: '#7b1e2b', fontWeight: 700, fontSize: '0.78rem', padding: '0.32rem 0.9rem', borderRadius: '999px' }}>
+            <div className="mag-author-pill">
               {poetry.author}
             </div>
           </div>
@@ -391,7 +607,7 @@ function MagazinePageView({ pageNumber, content, onJump }) {
     default:
       return (
         <article className="mag-page mag-page--dark" aria-label="Page 12 — Back Cover">
-          <div className="mag-cover-inner" style={{ justifyContent: 'center', gap: '0.85rem' }}>
+          <div className="mag-cover-inner mag-back-cover-inner">
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#fef3c7' }}>{meta.titleHi} • {meta.titleEn}</div>
               <div style={{ fontSize: '0.66rem', letterSpacing: '0.12em', color: '#e8d2d5', fontWeight: 700, marginTop: '0.25rem' }}>
@@ -438,10 +654,104 @@ export default function DigitalMagazineReader({ asPageHeading = true }) {
   const [currentPage, setCurrentPage] = useState(1);
   const [spreadMode, setSpreadMode] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const totalPages = 12;
+  const [pdfProgress, setPdfProgress] = useState(null);
+  const printDeckRef = useRef(null);
+  const customPages = Array.isArray(content.customPages) ? content.customPages : [];
+  const totalPages = 12 + customPages.length;
+  const allPages = Array.from({ length: totalPages }, (_, idx) => idx + 1);
 
   const currentUser = getStoredUser();
-  const canEdit = Boolean(currentUser && (currentUser.role === 'ADMIN' || currentUser.is_magazine_editor));
+  const canEdit = Boolean(
+    currentUser &&
+      (currentUser.role === 'SUPER_ADMIN' ||
+        currentUser.role === 'ADMIN' ||
+        currentUser.is_magazine_editor)
+  );
+
+  useEffect(() => {
+    document.body.classList.add('has-magazine-reader');
+    return () => {
+      document.body.classList.remove('has-magazine-reader');
+    };
+  }, []);
+
+  const handleDownloadPdf = useCallback(async () => {
+    const deck = printDeckRef.current;
+    if (!deck || pdfProgress !== null) return;
+
+    setPdfProgress(`0 / ${totalPages}`);
+    deck.classList.add('is-capturing-pdf');
+
+    try {
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import('html2canvas'),
+        import('jspdf'),
+      ]);
+
+      // Wait for fonts and all images inside the off-screen A4 deck
+      if (document.fonts?.ready) {
+        await Promise.race([document.fonts.ready, new Promise((r) => window.setTimeout(r, 2000))]);
+      }
+
+      const imgs = Array.from(deck.querySelectorAll('img'));
+      await Promise.race([
+        Promise.all(
+          imgs.map((img) => {
+            if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+            return new Promise((resolve) => {
+              const done = () => resolve();
+              img.addEventListener('load', done, { once: true });
+              img.addEventListener('error', done, { once: true });
+            });
+          })
+        ),
+        new Promise((r) => window.setTimeout(r, 5000)),
+      ]);
+
+      // Give layout a moment to paint the off-screen A4 pages
+      await new Promise((r) => window.requestAnimationFrame(() => window.requestAnimationFrame(r)));
+
+      const pages = Array.from(deck.querySelectorAll('.mag-page'));
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+      const pdfWidth = 210;
+      const pdfHeight = 297;
+
+      for (let i = 0; i < pages.length; i += 1) {
+        const pageEl = pages[i];
+        setPdfProgress(`${i + 1} / ${pages.length}`);
+        const isDark = pageEl.classList.contains('mag-page--dark');
+        const canvas = await html2canvas(pageEl, {
+          scale: 2,
+          useCORS: true,
+          allowTaint: false,
+          backgroundColor: isDark ? '#4e111a' : '#faf6f0',
+          logging: false,
+          width: 794,
+          height: 1123,
+          windowWidth: 794,
+        });
+        const imgData = canvas.toDataURL('image/jpeg', 0.9);
+        if (i > 0) pdf.addPage('a4', 'portrait');
+        pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight, undefined, 'FAST');
+      }
+
+      const rawTitle = (content?.meta?.titleEn || 'UDAAN').replace(/[^a-z0-9]+/gi, '-');
+      const rawEdition = (content?.meta?.edition || '2026-27').replace(/[^a-z0-9]+/gi, '-');
+      pdf.save(`${rawTitle}-E-Patrika-${rawEdition}.pdf`);
+    } catch (err) {
+      // Fallback to browser print dialog if PDF capture fails unexpectedly
+      // eslint-disable-next-line no-console
+      console.error('Failed to generate E-Patrika PDF:', err);
+      window.alert(
+        lang === 'hi'
+          ? 'PDF बनाने में समस्या आई। कृपया Print बटन से "Save as PDF" चुनें।'
+          : 'Could not generate PDF automatically. Please use Print → "Save as PDF".'
+      );
+    } finally {
+      deck.classList.remove('is-capturing-pdf');
+      setPdfProgress(null);
+    }
+  }, [content, lang, pdfProgress, totalPages]);
 
   useEffect(() => {
     let cancelled = false;
@@ -469,7 +779,7 @@ export default function DigitalMagazineReader({ asPageHeading = true }) {
       }
       return Math.min(totalPages, p + 1);
     });
-  }, [spreadMode]);
+  }, [spreadMode, totalPages]);
 
   const jumpToPage = useCallback((num) => {
     const clamped = Math.max(1, Math.min(totalPages, num));
@@ -478,7 +788,7 @@ export default function DigitalMagazineReader({ asPageHeading = true }) {
     } else {
       setCurrentPage(clamped);
     }
-  }, [spreadMode]);
+  }, [spreadMode, totalPages]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -495,7 +805,7 @@ export default function DigitalMagazineReader({ asPageHeading = true }) {
     ? [currentPage, currentPage + 1]
     : [currentPage];
 
-  const tocItems = content.toc?.items || DEFAULT_MAGAZINE_CONTENT.toc.items;
+  const tocItems = buildDynamicTocItems(content);
 
   return (
     <section className="container mag-section" aria-label={lang === 'hi' ? 'डिजिटल विद्यालय पत्रिका रीडर' : 'Digital School Magazine Reader'}>
@@ -509,8 +819,8 @@ export default function DigitalMagazineReader({ asPageHeading = true }) {
           </HeadingTag>
           <p className="section-subtitle" style={{ marginBottom: 0 }}>
             {lang === 'hi'
-              ? '12 पृष्ठों की द्विभाषी पत्रिका सीधे वेबसाइट पर पढ़ें — तीर कुंजियों (← / →) से पृष्ठ पलटें।'
-              : 'Read all 12 bilingual pages right inside the website — use arrow keys (← / →) to flip pages.'}
+              ? `${totalPages} पृष्ठों की द्विभाषी पत्रिका सीधे वेबसाइट पर पढ़ें — तीर कुंजियों (← / →) से पृष्ठ पलटें।`
+              : `Read all ${totalPages} bilingual pages right inside the website — use arrow keys (← / →) to flip pages.`}
           </p>
         </div>
 
@@ -520,11 +830,10 @@ export default function DigitalMagazineReader({ asPageHeading = true }) {
               ✏️ {lang === 'hi' ? 'पत्रिका संपादित करें' : 'Edit Magazine'}
             </Link>
           )}
-          <a href={content.meta.figmaUrl || DEFAULT_MAGAZINE_CONTENT.meta.figmaUrl} target="_blank" rel="noreferrer" className="mag-btn">
-            🎨 {lang === 'hi' ? 'Figma में देखें ↗' : 'View in Figma ↗'}
-          </a>
-          <button type="button" className="mag-btn mag-btn-primary" onClick={() => window.print()}>
-            🖨️ {lang === 'hi' ? 'प्रिंट / PDF' : 'Print / PDF'}
+          <button type="button" className="mag-btn mag-btn-primary" onClick={handleDownloadPdf} disabled={pdfProgress !== null}>
+            📥 {pdfProgress !== null
+              ? (lang === 'hi' ? `PDF बन रहा है (${pdfProgress})` : `Saving PDF (${pdfProgress})`)
+              : (lang === 'hi' ? 'PDF डाउनलोड करें' : 'Download PDF')}
           </button>
         </div>
       </div>
@@ -582,6 +891,13 @@ export default function DigitalMagazineReader({ asPageHeading = true }) {
             </button>
           ))}
         </nav>
+      </div>
+
+      {/* Dedicated print-only deck containing all E-Patrika pages with images */}
+      <div className="mag-print-deck" ref={printDeckRef} aria-hidden="true">
+        {allPages.map((pgNum) => (
+          <MagazinePageView key={`print-${pgNum}`} pageNumber={pgNum} content={content} onJump={() => {}} />
+        ))}
       </div>
     </section>
   );

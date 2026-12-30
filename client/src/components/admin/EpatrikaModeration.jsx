@@ -6,6 +6,8 @@ export default function EpatrikaModeration() {
   const { lang, pick } = useLanguage();
   const [entries, setEntries] = useState([]);
   const [filter, setFilter] = useState('PENDING');
+  const [transferMsg, setTransferMsg] = useState({ id: null, text: '', isError: false });
+  const [transferringId, setTransferringId] = useState(null);
 
   const loadEntries = () => {
     apiRequest(`/api/admin/epatrika?status=${filter}`)
@@ -23,6 +25,32 @@ export default function EpatrikaModeration() {
       body: JSON.stringify({ status }),
     });
     loadEntries();
+  };
+
+  const handleTransferToMagazine = async (id) => {
+    setTransferringId(id);
+    setTransferMsg({ id: null, text: '', isError: false });
+    try {
+      const res = await apiRequest('/api/admin/magazine/transfer-epatrika', {
+        method: 'POST',
+        body: JSON.stringify({ entryId: id }),
+      });
+      setTransferMsg({
+        id,
+        text: lang === 'hi'
+          ? `✓ पत्रिका में पृष्ठ ${res.pageNumber} के रूप में जोड़ा गया (कुल ${res.totalPages} पृष्ठ)`
+          : `✓ Added to Magazine as Page ${res.pageNumber} (Total ${res.totalPages} pages)`,
+        isError: false,
+      });
+    } catch (err) {
+      setTransferMsg({
+        id,
+        text: err.message || 'Could not transfer entry to magazine.',
+        isError: true,
+      });
+    } finally {
+      setTransferringId(null);
+    }
   };
 
   return (
@@ -108,7 +136,32 @@ export default function EpatrikaModeration() {
                     ✕ Reject
                   </button>
                 )}
+                {entry.status === 'APPROVED' && (
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    style={{ borderColor: 'var(--primary)', color: 'var(--primary)' }}
+                    disabled={transferringId === entry.id}
+                    onClick={() => handleTransferToMagazine(entry.id)}
+                  >
+                    {transferringId === entry.id
+                      ? (lang === 'hi' ? 'जोड़ा जा रहा है...' : 'Transferring...')
+                      : (lang === 'hi' ? '📤 पत्रिका में जोड़ें' : '📤 Transfer to Magazine')}
+                  </button>
+                )}
               </div>
+              {transferMsg.id === entry.id && (
+                <p
+                  style={{
+                    margin: '0.55rem 0 0',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: transferMsg.isError ? 'var(--danger)' : 'var(--success)',
+                  }}
+                >
+                  {transferMsg.text}
+                </p>
+              )}
             </div>
           ))
         )}
